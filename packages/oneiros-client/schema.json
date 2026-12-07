@@ -3,7 +3,7 @@
   "info": {
     "title": "Oneiros",
     "description": "Continuous cognition for AI agents",
-    "version": "0.0.11"
+    "version": "0.0.12"
   },
   "paths": {
     "/actors": {
@@ -89,7 +89,7 @@
             "in": "path",
             "name": "id",
             "required": true,
-            "schema": { "type": "string", "format": "uuid" },
+            "schema": { "$ref": "#/components/schemas/ResourceKey" },
             "style": "simple"
           }
         ],
@@ -198,7 +198,7 @@
             "in": "path",
             "name": "name",
             "required": true,
-            "schema": { "$ref": "#/components/schemas/Label" },
+            "schema": { "$ref": "#/components/schemas/ResourceKey" },
             "style": "simple"
           }
         ],
@@ -391,16 +391,16 @@
         "security": [{ "BearerToken": [] }]
       }
     },
-    "/bookmarks/switch": {
+    "/bookmarks/collect": {
       "post": {
         "tags": ["bookmarks"],
-        "summary": "Switch to a bookmark",
-        "description": "Set the active bookmark, making its timeline view the current working context.",
-        "operationId": "switch-bookmark",
+        "summary": "Collect events into a bookmark",
+        "description": "Collect events from a followed source or directly from a peer host (via --from). Uses the chronicle Merkle diff for efficient sync.",
+        "operationId": "collect-bookmark",
         "requestBody": {
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/SwitchBookmark" }
+              "schema": { "$ref": "#/components/schemas/CollectBookmark" }
             }
           },
           "required": true
@@ -415,12 +415,59 @@
             }
           },
           "200": {
-            "description": "",
+            "description": "The outcome of a successful `bookmark collect` — how many events were\nreceived and the new checkpoint after applying them.\n\nWhen collecting from a follow, `follow_id` is set. When collecting\ndirectly from a remote (via `--remote`), `follow_id` is `None`.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BookmarkSwitchedResponse"
+                  "$ref": "#/components/schemas/BookmarkCollectResult"
                 }
+              }
+            }
+          },
+          "400": {
+            "description": "Failed to parse the request body as JSON",
+            "content": { "text/plain": { "schema": { "type": "string" } } }
+          },
+          "415": {
+            "description": "Expected request with `Content-Type: application/json`",
+            "content": { "text/plain": { "schema": { "type": "string" } } }
+          },
+          "422": {
+            "description": "Failed to deserialize the JSON body into the target type",
+            "content": { "text/plain": { "schema": { "type": "string" } } }
+          }
+        },
+        "security": [{ "BearerToken": [] }]
+      }
+    },
+    "/bookmarks/follow": {
+      "post": {
+        "tags": ["bookmarks"],
+        "summary": "Follow a bookmark link",
+        "description": "Create a local bookmark by following a remote `oneiros://` link, preserving provenance.",
+        "operationId": "follow-bookmark",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/FollowBookmark" }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "Error response",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          },
+          "200": {
+            "description": "A rich join between a local bookmark and a source it's tracking. Follows\nare created by `bookmark follow`, advanced by `bookmark collect`, and\nremoved by `bookmark unfollow`. Their lifecycle events live on\n`BookmarkEvents` because follows are bookmark-native — they don't\nmake sense outside a bookmark context.\n\n`source` is a typed modality (`FollowSource::Local(Ref)` for same-host\nsources, `FollowSource::Peer(PeerLink)` for cross-host sources). The\nticket (when authorization is needed) lives inside the\n`PeerLink.link` for the Peer variant.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Follow" }
               }
             }
           },
@@ -536,16 +583,16 @@
         "security": [{ "BearerToken": [] }]
       }
     },
-    "/bookmarks/follow": {
+    "/bookmarks/submit": {
       "post": {
         "tags": ["bookmarks"],
-        "summary": "Follow a bookmark link",
-        "description": "Create a local bookmark by following a remote `oneiros://` link, preserving provenance.",
-        "operationId": "follow-bookmark",
+        "summary": "Submit a bookmark to a remote",
+        "description": "Submit a bookmark to a peer host. Requires a write-scoped ticket on the remote. Use --as to rename.",
+        "operationId": "submit-bookmark",
         "requestBody": {
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/FollowBookmark" }
+              "schema": { "$ref": "#/components/schemas/SubmitBookmark" }
             }
           },
           "required": true
@@ -560,10 +607,12 @@
             }
           },
           "200": {
-            "description": "A rich join between a local bookmark and a source it's tracking. Follows\nare created by `bookmark follow`, advanced by `bookmark collect`, and\nremoved by `bookmark unfollow`. Their lifecycle events live on\n`BookmarkEvents` because follows are bookmark-native — they don't\nmake sense outside a bookmark context.\n\n`source` is a typed modality (`FollowSource::Local(Ref)` for same-host\nsources, `FollowSource::Peer(PeerLink)` for cross-host sources). The\nticket (when authorization is needed) lives inside the\n`PeerLink.link` for the Peer variant.",
+            "description": "The outcome of a successful `bookmark submit`.",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/Follow" }
+                "schema": {
+                  "$ref": "#/components/schemas/BookmarkSubmitResult"
+                }
               }
             }
           },
@@ -583,16 +632,16 @@
         "security": [{ "BearerToken": [] }]
       }
     },
-    "/bookmarks/collect": {
+    "/bookmarks/switch": {
       "post": {
         "tags": ["bookmarks"],
-        "summary": "Collect from a bookmark",
-        "description": "Incrementally fetch new events into a followed bookmark from its remote source.",
-        "operationId": "collect-bookmark",
+        "summary": "Switch to a bookmark",
+        "description": "Set the active bookmark, making its timeline view the current working context.",
+        "operationId": "switch-bookmark",
         "requestBody": {
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/CollectBookmark" }
+              "schema": { "$ref": "#/components/schemas/SwitchBookmark" }
             }
           },
           "required": true
@@ -607,11 +656,11 @@
             }
           },
           "200": {
-            "description": "The outcome of a successful `bookmark collect` — how many events were\nreceived and the new checkpoint after applying them.",
+            "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BookmarkCollectResult"
+                  "$ref": "#/components/schemas/BookmarkSwitchedResponse"
                 }
               }
             }
@@ -683,7 +732,7 @@
     },
     "/cognitions": {
       "get": {
-        "tags": ["cognition"],
+        "tags": ["cognitions"],
         "summary": "List thoughts",
         "description": "List all thoughts recorded by the agent, optionally filtered by texture.",
         "operationId": "list-cognitions",
@@ -708,7 +757,7 @@
         "security": [{ "BearerToken": [] }]
       },
       "post": {
-        "tags": ["cognition"],
+        "tags": ["cognitions"],
         "summary": "Add a thought",
         "description": "Record a new thought for the agent, tagged with a texture that describes its nature.",
         "operationId": "add-cognition",
@@ -757,7 +806,7 @@
     },
     "/cognitions/{id}": {
       "get": {
-        "tags": ["cognition"],
+        "tags": ["cognitions"],
         "summary": "Get a thought",
         "description": "Retrieve the full content of a specific thought by ID.",
         "operationId": "get-cognition",
@@ -766,7 +815,7 @@
             "in": "path",
             "name": "id",
             "required": true,
-            "schema": { "type": "string", "format": "uuid" },
+            "schema": { "$ref": "#/components/schemas/ResourceKey" },
             "style": "simple"
           }
         ],
@@ -878,7 +927,7 @@
             "in": "path",
             "name": "id",
             "required": true,
-            "schema": { "type": "string", "format": "uuid" },
+            "schema": { "$ref": "#/components/schemas/ResourceKey" },
             "style": "simple"
           }
         ],
@@ -909,6 +958,15 @@
         "summary": "Remove a connection",
         "description": "Delete a relationship between entities, removing it from the graph.",
         "operationId": "remove-connection",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": { "$ref": "#/components/schemas/ResourceKey" },
+            "style": "simple"
+          }
+        ],
         "responses": {
           "default": {
             "description": "Error response",
@@ -1040,78 +1098,6 @@
         "security": [{ "BearerToken": [] }]
       }
     },
-    "/continuity/{agent}/wake": {
-      "post": {
-        "tags": ["continuity"],
-        "summary": "Wake an agent",
-        "description": "Restore a dormant agent to an active state, making it ready to receive work.",
-        "operationId": "wake-agent",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "cognition_size",
-            "schema": { "type": "integer", "format": "uint", "minimum": 0 },
-            "style": "form"
-          },
-          {
-            "in": "query",
-            "name": "dream_depth",
-            "schema": { "type": "integer", "format": "uint", "minimum": 0 },
-            "style": "form"
-          },
-          {
-            "in": "query",
-            "name": "experience_size",
-            "schema": { "type": "integer", "format": "uint", "minimum": 0 },
-            "style": "form"
-          },
-          {
-            "in": "query",
-            "name": "recent_window",
-            "schema": { "type": "integer", "format": "uint", "minimum": 0 },
-            "style": "form"
-          },
-          {
-            "in": "query",
-            "name": "recollection_level",
-            "schema": { "$ref": "#/components/schemas/Label" },
-            "style": "form"
-          },
-          {
-            "in": "query",
-            "name": "recollection_size",
-            "schema": { "type": "integer", "format": "uint", "minimum": 0 },
-            "style": "form"
-          },
-          {
-            "in": "path",
-            "name": "agent",
-            "required": true,
-            "schema": { "$ref": "#/components/schemas/Label" },
-            "style": "simple"
-          }
-        ],
-        "responses": {
-          "default": {
-            "description": "Error response",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
-              }
-            }
-          },
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/WakingResponse" }
-              }
-            }
-          }
-        },
-        "security": [{ "BearerToken": [] }]
-      }
-    },
     "/continuity/{agent}/dream": {
       "post": {
         "tags": ["continuity"],
@@ -1177,6 +1163,78 @@
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/DreamingResponse" }
+              }
+            }
+          }
+        },
+        "security": [{ "BearerToken": [] }]
+      }
+    },
+    "/continuity/{agent}/guidebook": {
+      "get": {
+        "tags": ["continuity"],
+        "summary": "Get agent guidebook",
+        "description": "Retrieve the accumulated guidance document that shapes the agent's cognitive style and constraints.",
+        "operationId": "guidebook-agent",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cognition_size",
+            "schema": { "type": "integer", "format": "uint", "minimum": 0 },
+            "style": "form"
+          },
+          {
+            "in": "query",
+            "name": "dream_depth",
+            "schema": { "type": "integer", "format": "uint", "minimum": 0 },
+            "style": "form"
+          },
+          {
+            "in": "query",
+            "name": "experience_size",
+            "schema": { "type": "integer", "format": "uint", "minimum": 0 },
+            "style": "form"
+          },
+          {
+            "in": "query",
+            "name": "recent_window",
+            "schema": { "type": "integer", "format": "uint", "minimum": 0 },
+            "style": "form"
+          },
+          {
+            "in": "query",
+            "name": "recollection_level",
+            "schema": { "$ref": "#/components/schemas/Label" },
+            "style": "form"
+          },
+          {
+            "in": "query",
+            "name": "recollection_size",
+            "schema": { "type": "integer", "format": "uint", "minimum": 0 },
+            "style": "form"
+          },
+          {
+            "in": "path",
+            "name": "agent",
+            "required": true,
+            "schema": { "$ref": "#/components/schemas/Label" },
+            "style": "simple"
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "Error response",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          },
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/GuidebookResponse" }
               }
             }
           }
@@ -1335,7 +1393,7 @@
         "tags": ["continuity"],
         "summary": "Sense an agent",
         "description": "Sample the agent's current cognitive pressure and activity without modifying its state.",
-        "operationId": "sense-agent",
+        "operationId": "sense-content",
         "parameters": [
           {
             "in": "path",
@@ -1458,12 +1516,12 @@
         "security": [{ "BearerToken": [] }]
       }
     },
-    "/continuity/{agent}/guidebook": {
-      "get": {
+    "/continuity/{agent}/wake": {
+      "post": {
         "tags": ["continuity"],
-        "summary": "Get agent guidebook",
-        "description": "Retrieve the accumulated guidance document that shapes the agent's cognitive style and constraints.",
-        "operationId": "guidebook-agent",
+        "summary": "Wake an agent",
+        "description": "Restore a dormant agent to an active state, making it ready to receive work.",
+        "operationId": "wake-agent",
         "parameters": [
           {
             "in": "query",
@@ -1522,7 +1580,7 @@
             "description": "",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/GuidebookResponse" }
+                "schema": { "$ref": "#/components/schemas/WakingResponse" }
               }
             }
           }
@@ -1615,7 +1673,7 @@
             "in": "path",
             "name": "id",
             "required": true,
-            "schema": { "type": "string", "format": "uuid" },
+            "schema": { "$ref": "#/components/schemas/ResourceKey" },
             "style": "simple"
           }
         ],
@@ -1637,6 +1695,126 @@
                 }
               }
             }
+          }
+        },
+        "security": [{ "BearerToken": [] }]
+      }
+    },
+    "/experiences/{id}/description": {
+      "put": {
+        "tags": ["experiences"],
+        "summary": "Update an experience description",
+        "description": "Modify the description of a specific marked moment.",
+        "operationId": "update-experience-description",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" },
+            "style": "simple"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateExperienceDescription"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "Error response",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          },
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExperienceUpdatedResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Failed to parse the request body as JSON",
+            "content": { "text/plain": { "schema": { "type": "string" } } }
+          },
+          "415": {
+            "description": "Expected request with `Content-Type: application/json`",
+            "content": { "text/plain": { "schema": { "type": "string" } } }
+          },
+          "422": {
+            "description": "Failed to deserialize the JSON body into the target type",
+            "content": { "text/plain": { "schema": { "type": "string" } } }
+          }
+        },
+        "security": [{ "BearerToken": [] }]
+      }
+    },
+    "/experiences/{id}/sensation": {
+      "put": {
+        "tags": ["experiences"],
+        "summary": "Update an experience sensation",
+        "description": "Modify the sensation of a specific marked moment.",
+        "operationId": "update-experience-sensation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" },
+            "style": "simple"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateExperienceSensation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "Error response",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          },
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExperienceUpdatedResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Failed to parse the request body as JSON",
+            "content": { "text/plain": { "schema": { "type": "string" } } }
+          },
+          "415": {
+            "description": "Expected request with `Content-Type: application/json`",
+            "content": { "text/plain": { "schema": { "type": "string" } } }
+          },
+          "422": {
+            "description": "Failed to deserialize the JSON body into the target type",
+            "content": { "text/plain": { "schema": { "type": "string" } } }
           }
         },
         "security": [{ "BearerToken": [] }]
@@ -1665,8 +1843,7 @@
               }
             }
           }
-        },
-        "security": [{ "BearerToken": [] }]
+        }
       }
     },
     "/follows/{id}": {
@@ -1680,7 +1857,7 @@
             "in": "path",
             "name": "id",
             "required": true,
-            "schema": { "type": "string", "format": "uuid" },
+            "schema": { "$ref": "#/components/schemas/ResourceKey" },
             "style": "simple"
           }
         ],
@@ -1701,8 +1878,7 @@
               }
             }
           }
-        },
-        "security": [{ "BearerToken": [] }]
+        }
       }
     },
     "/levels": {
@@ -1743,7 +1919,7 @@
             "in": "path",
             "name": "name",
             "required": true,
-            "schema": { "$ref": "#/components/schemas/Label" },
+            "schema": { "$ref": "#/components/schemas/ResourceKey" },
             "style": "simple"
           }
         ],
@@ -1862,7 +2038,7 @@
     },
     "/memories": {
       "get": {
-        "tags": ["memory"],
+        "tags": ["memories"],
         "summary": "List memories",
         "description": "List all memories held by the agent, optionally filtered by retention level.",
         "operationId": "list-memories",
@@ -1887,7 +2063,7 @@
         "security": [{ "BearerToken": [] }]
       },
       "post": {
-        "tags": ["memory"],
+        "tags": ["memories"],
         "summary": "Add a memory",
         "description": "Store a piece of consolidated knowledge for the agent at a specified retention level.",
         "operationId": "add-memory",
@@ -1934,7 +2110,7 @@
     },
     "/memories/{id}": {
       "get": {
-        "tags": ["memory"],
+        "tags": ["memories"],
         "summary": "Get a memory",
         "description": "Retrieve the full content of a specific memory by ID.",
         "operationId": "get-memory",
@@ -1943,7 +2119,7 @@
             "in": "path",
             "name": "id",
             "required": true,
-            "schema": { "type": "string", "format": "uuid" },
+            "schema": { "$ref": "#/components/schemas/ResourceKey" },
             "style": "simple"
           }
         ],
@@ -2008,7 +2184,7 @@
             "in": "path",
             "name": "name",
             "required": true,
-            "schema": { "$ref": "#/components/schemas/Label" },
+            "schema": { "$ref": "#/components/schemas/ResourceKey" },
             "style": "simple"
           }
         ],
@@ -2129,7 +2305,7 @@
       "get": {
         "tags": ["peers"],
         "summary": "List peers",
-        "description": "List all remote projects registered as peers of the current project.",
+        "description": "List all known peer hosts.",
         "operationId": "list-peers",
         "responses": {
           "default": {
@@ -2148,12 +2324,13 @@
               }
             }
           }
-        }
+        },
+        "security": [{ "BearerToken": [] }]
       },
       "post": {
         "tags": ["peers"],
         "summary": "Add a peer",
-        "description": "Register a remote project as a peer, enabling event exchange and distribution.",
+        "description": "Register a remote host as a peer. Provide an oneiros:// URI to add a remote peer with ticket-based auth, or a plain address for a follow peer.",
         "operationId": "add-peer",
         "requestBody": {
           "content": {
@@ -2192,21 +2369,22 @@
               }
             }
           }
-        }
+        },
+        "security": [{ "BearerToken": [] }]
       }
     },
     "/peers/{id}": {
       "get": {
         "tags": ["peers"],
         "summary": "Get a peer",
-        "description": "Look up the connection details for a specific registered peer.",
+        "description": "Look up the connection details for a specific peer.",
         "operationId": "get-peer",
         "parameters": [
           {
             "in": "path",
             "name": "id",
             "required": true,
-            "schema": { "type": "string", "format": "uuid" },
+            "schema": { "$ref": "#/components/schemas/ResourceKey" },
             "style": "simple"
           }
         ],
@@ -2227,13 +2405,23 @@
               }
             }
           }
-        }
+        },
+        "security": [{ "BearerToken": [] }]
       },
       "delete": {
         "tags": ["peers"],
         "summary": "Remove a peer",
-        "description": "Deregister a remote project as a peer, stopping further event exchange with it.",
+        "description": "Deregister a peer host.",
         "operationId": "remove-peer",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": { "$ref": "#/components/schemas/ResourceKey" },
+            "style": "simple"
+          }
+        ],
         "responses": {
           "default": {
             "description": "Error response",
@@ -2251,7 +2439,8 @@
               }
             }
           }
-        }
+        },
+        "security": [{ "BearerToken": [] }]
       }
     },
     "/personas": {
@@ -2284,15 +2473,15 @@
     "/personas/{name}": {
       "get": {
         "tags": ["personas"],
-        "summary": "Show a persona",
+        "summary": "Get a persona",
         "description": "Retrieve a single agent category by name.",
-        "operationId": "show-persona",
+        "operationId": "get-persona",
         "parameters": [
           {
             "in": "path",
             "name": "name",
             "required": true,
-            "schema": { "$ref": "#/components/schemas/Label" },
+            "schema": { "$ref": "#/components/schemas/ResourceKey" },
             "style": "simple"
           }
         ],
@@ -2320,7 +2509,7 @@
       },
       "put": {
         "tags": ["personas"],
-        "summary": "Define a persona",
+        "summary": "Set a persona",
         "description": "Create or update an agent category.",
         "operationId": "set-persona",
         "parameters": [
@@ -2414,7 +2603,7 @@
         "tags": ["pressure"],
         "summary": "List pressure readings",
         "description": "See all current cognitive pressure measurements across the project.",
-        "operationId": "list-pressure",
+        "operationId": "list-pressures",
         "responses": {
           "default": {
             "description": "Error response",
@@ -2544,6 +2733,102 @@
         }
       }
     },
+    "/projects/follow": {
+      "post": {
+        "tags": ["projects"],
+        "summary": "Follow a project",
+        "description": "Create a repository peer by following a project share URI.",
+        "operationId": "follow-project",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/FollowProject" }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "Error response",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          },
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectFollowedResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Failed to parse the request body as JSON",
+            "content": { "text/plain": { "schema": { "type": "string" } } }
+          },
+          "415": {
+            "description": "Expected request with `Content-Type: application/json`",
+            "content": { "text/plain": { "schema": { "type": "string" } } }
+          },
+          "422": {
+            "description": "Failed to deserialize the JSON body into the target type",
+            "content": { "text/plain": { "schema": { "type": "string" } } }
+          }
+        }
+      }
+    },
+    "/projects/share": {
+      "post": {
+        "tags": ["projects"],
+        "summary": "Share a project",
+        "description": "Issue a project-scoped ticket and print the URI for peer access.",
+        "operationId": "share-project",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ShareProject" }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "Error response",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          },
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectSharedResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Failed to parse the request body as JSON",
+            "content": { "text/plain": { "schema": { "type": "string" } } }
+          },
+          "415": {
+            "description": "Expected request with `Content-Type: application/json`",
+            "content": { "text/plain": { "schema": { "type": "string" } } }
+          },
+          "422": {
+            "description": "Failed to deserialize the JSON body into the target type",
+            "content": { "text/plain": { "schema": { "type": "string" } } }
+          }
+        }
+      }
+    },
     "/projects/{name}": {
       "get": {
         "tags": ["projects"],
@@ -2555,7 +2840,7 @@
             "in": "path",
             "name": "name",
             "required": true,
-            "schema": { "$ref": "#/components/schemas/Label" },
+            "schema": { "$ref": "#/components/schemas/ResourceKey" },
             "style": "simple"
           }
         ],
@@ -2586,7 +2871,7 @@
         "tags": ["search"],
         "summary": "Search the project",
         "description": "Query across agents, cognitions, memories, and other entities in the project.",
-        "operationId": "search",
+        "operationId": "search-query",
         "responses": {
           "default": {
             "description": "Error response",
@@ -2608,12 +2893,12 @@
         "security": [{ "BearerToken": [] }]
       }
     },
-    "/seed/core": {
+    "/seed/agents": {
       "post": {
         "tags": ["seed"],
-        "summary": "Seed core vocabulary",
-        "description": "Plant the foundational textures, sensations, urges, and personas into the project.",
-        "operationId": "seed-core",
+        "summary": "Seed agents",
+        "description": "Plant a default set of agents into the project to bootstrap cognition.",
+        "operationId": "seed-agents",
         "responses": {
           "default": {
             "description": "Error response",
@@ -2635,12 +2920,12 @@
         "security": [{ "BearerToken": [] }]
       }
     },
-    "/seed/agents": {
+    "/seed/core": {
       "post": {
         "tags": ["seed"],
-        "summary": "Seed agents",
-        "description": "Plant a default set of agents into the project to bootstrap cognition.",
-        "operationId": "seed-agents",
+        "summary": "Seed core vocabulary",
+        "description": "Plant the foundational textures, sensations, urges, and personas into the project.",
+        "operationId": "seed-core",
         "responses": {
           "default": {
             "description": "Error response",
@@ -2694,13 +2979,13 @@
         "tags": ["sensations"],
         "summary": "Show a sensation",
         "description": "Retrieve a single quality of experience by name.",
-        "operationId": "show-sensation",
+        "operationId": "get-sensation",
         "parameters": [
           {
             "in": "path",
             "name": "name",
             "required": true,
-            "schema": { "$ref": "#/components/schemas/Label" },
+            "schema": { "$ref": "#/components/schemas/ResourceKey" },
             "style": "simple"
           }
         ],
@@ -2824,7 +3109,7 @@
         "tags": ["storage"],
         "summary": "List files",
         "description": "See all blobs currently stored in the project's archive.",
-        "operationId": "list-blobs",
+        "operationId": "list-storage",
         "responses": {
           "default": {
             "description": "Error response",
@@ -2851,7 +3136,7 @@
         "tags": ["storage"],
         "summary": "Upload a file",
         "description": "Store a file as a blob in the project's archive.",
-        "operationId": "upload-blob",
+        "operationId": "upload-storage",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2898,13 +3183,13 @@
         "tags": ["storage"],
         "summary": "Show a file",
         "description": "Retrieve metadata and content for a specific archived blob.",
-        "operationId": "show-blob",
+        "operationId": "get-storage",
         "parameters": [
           {
             "in": "path",
             "name": "ref_key",
             "required": true,
-            "schema": { "$ref": "#/components/schemas/Label" },
+            "schema": { "$ref": "#/components/schemas/ResourceKey" },
             "style": "simple"
           }
         ],
@@ -2934,7 +3219,7 @@
         "tags": ["storage"],
         "summary": "Remove a file",
         "description": "Delete a blob from the project's archive.",
-        "operationId": "remove-blob",
+        "operationId": "remove-storage",
         "parameters": [
           {
             "in": "path",
@@ -3013,16 +3298,16 @@
         }
       }
     },
-    "/slices/diff": {
+    "/lens/explain": {
       "post": {
-        "tags": ["slices"],
-        "summary": "Diff two slices",
-        "description": "Compare two slices and return the event counts unique to each and shared between them.",
-        "operationId": "diff-slices",
+        "tags": ["lens"],
+        "summary": "Explain a lens",
+        "description": "Parse, validate, and compile a lens expression, returning the intermediate representation.",
+        "operationId": "explain-lens",
         "requestBody": {
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/DiffSlice" }
+              "schema": { "$ref": "#/components/schemas/ExplainLens" }
             }
           },
           "required": true
@@ -3037,10 +3322,10 @@
             }
           },
           "200": {
-            "description": "",
+            "description": "All responses the lens domain can produce.",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/SliceResponse" }
+                "schema": { "$ref": "#/components/schemas/LensResponse" }
               }
             }
           },
@@ -3056,8 +3341,99 @@
             "description": "Failed to deserialize the JSON body into the target type",
             "content": { "text/plain": { "schema": { "type": "string" } } }
           }
+        }
+      }
+    },
+    "/lens/parse": {
+      "post": {
+        "tags": ["lens"],
+        "summary": "Parse a lens",
+        "description": "Parse a lens query expression and return its round-trip display form.",
+        "operationId": "parse-lens",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ParseLens" }
+            }
+          },
+          "required": true
         },
-        "security": [{ "BearerToken": [] }]
+        "responses": {
+          "default": {
+            "description": "Error response",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          },
+          "200": {
+            "description": "All responses the lens domain can produce.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/LensResponse" }
+              }
+            }
+          },
+          "400": {
+            "description": "Failed to parse the request body as JSON",
+            "content": { "text/plain": { "schema": { "type": "string" } } }
+          },
+          "415": {
+            "description": "Expected request with `Content-Type: application/json`",
+            "content": { "text/plain": { "schema": { "type": "string" } } }
+          },
+          "422": {
+            "description": "Failed to deserialize the JSON body into the target type",
+            "content": { "text/plain": { "schema": { "type": "string" } } }
+          }
+        }
+      }
+    },
+    "/lens/query": {
+      "post": {
+        "tags": ["lens"],
+        "summary": "Query a lens",
+        "description": "Execute a lens query and return matching hits from the project.",
+        "operationId": "query-lens",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/QueryLens" }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "Error response",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          },
+          "200": {
+            "description": "All responses the lens domain can produce.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/LensResponse" }
+              }
+            }
+          },
+          "400": {
+            "description": "Failed to parse the request body as JSON",
+            "content": { "text/plain": { "schema": { "type": "string" } } }
+          },
+          "415": {
+            "description": "Expected request with `Content-Type: application/json`",
+            "content": { "text/plain": { "schema": { "type": "string" } } }
+          },
+          "422": {
+            "description": "Failed to deserialize the JSON body into the target type",
+            "content": { "text/plain": { "schema": { "type": "string" } } }
+          }
+        }
       }
     },
     "/slices": {
@@ -3124,12 +3500,68 @@
         "security": [{ "BearerToken": [] }]
       }
     },
+    "/slices/diff": {
+      "post": {
+        "tags": ["slices"],
+        "summary": "Diff two slices",
+        "description": "Compare two slices and return the event counts unique to each and shared between them.",
+        "operationId": "diff-slice",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/DiffSlice" }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "description": "Error response",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          },
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SliceResponse" }
+              }
+            }
+          },
+          "400": {
+            "description": "Failed to parse the request body as JSON",
+            "content": { "text/plain": { "schema": { "type": "string" } } }
+          },
+          "415": {
+            "description": "Expected request with `Content-Type: application/json`",
+            "content": { "text/plain": { "schema": { "type": "string" } } }
+          },
+          "422": {
+            "description": "Failed to deserialize the JSON body into the target type",
+            "content": { "text/plain": { "schema": { "type": "string" } } }
+          }
+        },
+        "security": [{ "BearerToken": [] }]
+      }
+    },
     "/slices/{name}": {
       "delete": {
         "tags": ["slices"],
         "summary": "Delete a slice",
         "description": "Delete a slice by name.",
         "operationId": "delete-slice",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": { "$ref": "#/components/schemas/Label" },
+            "style": "simple"
+          }
+        ],
         "responses": {
           "default": {
             "description": "Error response",
@@ -3228,13 +3660,13 @@
         "tags": ["tenants"],
         "summary": "Show a tenant",
         "description": "Retrieve details for a specific tenant project on this host.",
-        "operationId": "show-tenant",
+        "operationId": "get-tenant",
         "parameters": [
           {
             "in": "path",
             "name": "id",
             "required": true,
-            "schema": { "type": "string", "format": "uuid" },
+            "schema": { "$ref": "#/components/schemas/ResourceKey" },
             "style": "simple"
           }
         ],
@@ -3290,13 +3722,13 @@
         "tags": ["textures"],
         "summary": "Show a texture",
         "description": "Retrieve a single quality of thought by name.",
-        "operationId": "show-texture",
+        "operationId": "get-texture",
         "parameters": [
           {
             "in": "path",
             "name": "name",
             "required": true,
-            "schema": { "$ref": "#/components/schemas/Label" },
+            "schema": { "$ref": "#/components/schemas/ResourceKey" },
             "style": "simple"
           }
         ],
@@ -3460,6 +3892,14 @@
               }
             }
           },
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TicketResponse" }
+              }
+            }
+          },
           "400": {
             "description": "Failed to parse the request body as JSON",
             "content": { "text/plain": { "schema": { "type": "string" } } }
@@ -3485,46 +3925,11 @@
         }
       }
     },
-    "/tickets/{id}": {
-      "get": {
-        "tags": ["tickets"],
-        "summary": "Show a ticket",
-        "description": "Retrieve the details of a specific project access ticket.",
-        "operationId": "show-ticket",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": { "type": "string", "format": "uuid" },
-            "style": "simple"
-          }
-        ],
-        "responses": {
-          "default": {
-            "description": "Error response",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
-              }
-            }
-          },
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/TicketFoundResponse" }
-              }
-            }
-          }
-        }
-      }
-    },
     "/tickets/validate": {
       "post": {
         "tags": ["tickets"],
         "summary": "Validate a ticket",
-        "description": "Check whether a project access ticket is currently valid.",
+        "description": "Verify that a ticket is still valid and not revoked.",
         "operationId": "validate-ticket",
         "requestBody": {
           "content": {
@@ -3568,12 +3973,56 @@
         }
       }
     },
-    "/trail/of/{ref}": {
+    "/tickets/{id}": {
+      "get": {
+        "tags": ["tickets"],
+        "summary": "Show a ticket",
+        "description": "Retrieve the details of a specific project access ticket.",
+        "operationId": "get-ticket",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": { "$ref": "#/components/schemas/ResourceKey" },
+            "style": "simple"
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "Error response",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          },
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TicketFoundResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/trail/from/{event_id}": {
       "get": {
         "tags": ["trail"],
-        "summary": "Events that touched an entity",
-        "description": "Return the events that touched the entity at this ref, oldest first.",
-        "operationId": "trail-of",
+        "summary": "Entities emitted by an event",
+        "description": "Return the entity refs that this event emitted.",
+        "operationId": "trail-from",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" },
+            "style": "simple"
+          }
+        ],
         "responses": {
           "default": {
             "description": "Error response",
@@ -3595,12 +4044,21 @@
         "security": [{ "BearerToken": [] }]
       }
     },
-    "/trail/from/{event_id}": {
+    "/trail/of/{ref}": {
       "get": {
         "tags": ["trail"],
-        "summary": "Entities emitted by an event",
-        "description": "Return the entity refs that this event emitted.",
-        "operationId": "trail-from",
+        "summary": "Events that touched an entity",
+        "description": "Return the events that touched the entity at this ref, oldest first.",
+        "operationId": "trail-of",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ref",
+            "required": true,
+            "schema": { "$ref": "#/components/schemas/RefToken" },
+            "style": "simple"
+          }
+        ],
         "responses": {
           "default": {
             "description": "Error response",
@@ -3626,7 +4084,7 @@
       "get": {
         "tags": ["urges"],
         "summary": "List urges",
-        "description": "See all defined cognitive drives available to agents.",
+        "description": "See all defined qualities of cognitive drive available to agents.",
         "operationId": "list-urges",
         "responses": {
           "default": {
@@ -3652,15 +4110,15 @@
     "/urges/{name}": {
       "get": {
         "tags": ["urges"],
-        "summary": "Show an urge",
-        "description": "Retrieve a single cognitive drive by name.",
-        "operationId": "show-urge",
+        "summary": "Show a urge",
+        "description": "Retrieve a single quality of cognitive drive by name.",
+        "operationId": "get-urge",
         "parameters": [
           {
             "in": "path",
             "name": "name",
             "required": true,
-            "schema": { "$ref": "#/components/schemas/Label" },
+            "schema": { "$ref": "#/components/schemas/ResourceKey" },
             "style": "simple"
           }
         ],
@@ -3686,8 +4144,8 @@
       },
       "put": {
         "tags": ["urges"],
-        "summary": "Define an urge",
-        "description": "Create or update a cognitive drive in the project's vocabulary.",
+        "summary": "Define a urge",
+        "description": "Create or update a quality of cognitive drive in the project's vocabulary.",
         "operationId": "set-urge",
         "parameters": [
           {
@@ -3740,8 +4198,8 @@
       },
       "delete": {
         "tags": ["urges"],
-        "summary": "Remove an urge",
-        "description": "Delete a cognitive drive from the project's vocabulary.",
+        "summary": "Remove a urge",
+        "description": "Delete a quality of cognitive drive from the project's vocabulary.",
         "operationId": "remove-urge",
         "parameters": [
           {
@@ -4125,7 +4583,7 @@
         "required": ["id", "project", "name", "created_at"]
       },
       "BookmarkCollectResult": {
-        "description": "The outcome of a successful `bookmark collect` — how many events were\nreceived and the new checkpoint after applying them.",
+        "description": "The outcome of a successful `bookmark collect` — how many events were\nreceived and the new checkpoint after applying them.\n\nWhen collecting from a follow, `follow_id` is set. When collecting\ndirectly from a remote (via `--remote`), `follow_id` is `None`.",
         "type": "object",
         "properties": {
           "checkpoint": { "$ref": "#/components/schemas/Checkpoint" },
@@ -4134,9 +4592,9 @@
             "format": "uint64",
             "minimum": 0
           },
-          "follow_id": { "type": "string", "format": "uuid" }
+          "follow_id": { "type": ["string", "null"], "format": "uuid" }
         },
-        "required": ["follow_id", "events_received", "checkpoint"]
+        "required": ["events_received", "checkpoint"]
       },
       "BookmarkCreatedResponse": {
         "anyOf": [{ "$ref": "#/components/schemas/BookmarkCreatedResponseV1" }]
@@ -4261,6 +4719,14 @@
               "type": { "type": "string", "const": "unfollowed" }
             },
             "required": ["type", "data"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": { "$ref": "#/components/schemas/BookmarkSubmitResult" },
+              "type": { "type": "string", "const": "submitted" }
+            },
+            "required": ["type", "data"]
           }
         ]
       },
@@ -4272,6 +4738,16 @@
           "uri": { "type": "string" }
         },
         "required": ["ticket", "uri"]
+      },
+      "BookmarkSubmitResult": {
+        "description": "The outcome of a successful `bookmark submit`.",
+        "type": "object",
+        "properties": {
+          "accepted": { "type": "boolean" },
+          "bookmark_name": { "$ref": "#/components/schemas/Label" },
+          "reason": { "type": ["string", "null"] }
+        },
+        "required": ["accepted", "bookmark_name"]
       },
       "BookmarkSwitchedResponse": {
         "anyOf": [{ "$ref": "#/components/schemas/BookmarkSwitchedResponseV1" }]
@@ -4510,11 +4986,44 @@
         "required": ["items", "total"]
       },
       "CollectBookmark": {
-        "anyOf": [{ "$ref": "#/components/schemas/CollectBookmarkV1" }]
+        "anyOf": [
+          { "$ref": "#/components/schemas/CollectBookmarkV2" },
+          { "$ref": "#/components/schemas/CollectBookmarkV1" }
+        ]
       },
       "CollectBookmarkV1": {
         "type": "object",
-        "properties": { "name": { "$ref": "#/components/schemas/Label" } },
+        "properties": {
+          "name": {
+            "description": "For follow-based collect: the local bookmark name.",
+            "allOf": [{ "$ref": "#/components/schemas/Label" }]
+          }
+        },
+        "additionalProperties": false,
+        "required": ["name"]
+      },
+      "CollectBookmarkV2": {
+        "type": "object",
+        "properties": {
+          "as_name": {
+            "description": "Local name to assign when collecting from a peer.\nDefaults to the peer bookmark name.",
+            "anyOf": [
+              { "$ref": "#/components/schemas/Label" },
+              { "type": "null" }
+            ]
+          },
+          "from": {
+            "description": "Collect from a peer instead of a follow source.",
+            "anyOf": [
+              { "$ref": "#/components/schemas/Label" },
+              { "type": "null" }
+            ]
+          },
+          "name": {
+            "description": "For follow-based collect: the local bookmark name.\nFor peer collect: the bookmark name on the remote.",
+            "allOf": [{ "$ref": "#/components/schemas/Label" }]
+          }
+        },
         "additionalProperties": false,
         "required": ["name"]
       },
@@ -4928,6 +5437,10 @@
         "type": "object",
         "properties": {
           "actor_id": { "type": "string", "format": "uuid" },
+          "permissions": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/PermissionOp" }
+          },
           "project_name": { "$ref": "#/components/schemas/Label" }
         },
         "additionalProperties": false,
@@ -5129,6 +5642,15 @@
         },
         "additionalProperties": true
       },
+      "EntityHit": {
+        "type": "object",
+        "properties": {
+          "entity_ref": { "$ref": "#/components/schemas/Ref" },
+          "relevance": { "$ref": "#/components/schemas/Relevance" },
+          "timestamp": { "type": "string", "format": "date-time" }
+        },
+        "required": ["entity_ref", "timestamp", "relevance"]
+      },
       "ErrorResponse": {
         "description": "A structured error response for HTTP boundaries.\n\nEvery `IntoResponse` impl for domain errors produces this type,\ngiving clients a stable contract they can parse and extend.",
         "type": "object",
@@ -5138,6 +5660,15 @@
           "error": { "type": "string" }
         },
         "required": ["error"]
+      },
+      "EventHit": {
+        "type": "object",
+        "properties": {
+          "event_id": { "type": "string", "format": "uuid" },
+          "relevance": { "$ref": "#/components/schemas/Relevance" },
+          "timestamp": { "type": "string", "format": "date-time" }
+        },
+        "required": ["event_id", "timestamp", "relevance"]
       },
       "Example": {
         "type": "object",
@@ -5286,6 +5817,28 @@
         "additionalProperties": false,
         "required": ["items", "total"]
       },
+      "ExplainLens": {
+        "anyOf": [{ "$ref": "#/components/schemas/ExplainLensV1" }]
+      },
+      "ExplainLensV1": {
+        "type": "object",
+        "properties": { "source": { "type": "string" } },
+        "additionalProperties": false,
+        "required": ["source"]
+      },
+      "ExplainedLensResponse": {
+        "anyOf": [{ "$ref": "#/components/schemas/ExplainedLensResponseV1" }]
+      },
+      "ExplainedLensResponseV1": {
+        "type": "object",
+        "properties": {
+          "display": { "type": "string" },
+          "plan": { "type": "string" },
+          "source": { "type": "string" }
+        },
+        "additionalProperties": false,
+        "required": ["source", "display", "plan"]
+      },
       "ExternalDocumentation": {
         "description": "Allows referencing an external resource for extended documentation.",
         "type": "object",
@@ -5386,6 +5939,18 @@
           "checkpoint",
           "created_at"
         ]
+      },
+      "FollowProject": {
+        "anyOf": [{ "$ref": "#/components/schemas/FollowProjectV1" }]
+      },
+      "FollowProjectV1": {
+        "type": "object",
+        "properties": {
+          "name": { "$ref": "#/components/schemas/Label" },
+          "uri": { "type": "string" }
+        },
+        "additionalProperties": false,
+        "required": ["uri", "name"]
       },
       "FollowSource": {
         "description": "Where a follow fetches events from. Two modalities, typed into the\nenum so `BookmarkService::collect` can dispatch without runtime\nclassification.\n\n- **`Local(Ref)`** — the source is resolvable within the current host's\n  `CanonIndex`. No transport, no ticket. Used for same-host follows\n  (whether same-project or different-project on this system).\n- **`Peer(PeerLink)`** — the source is on another host, reached via\n  iroh transport through the Bridge. The PeerLink carries both the host\n  address and the authorization token.\n\nA Link-only variant (host-internal with a ticket but no transport) is\nintentionally omitted — we don't currently have a use case for it.\nThe shape parallels [`OneirosUri`] if it's ever needed.",
@@ -5564,6 +6129,34 @@
             "description": "Recommended next step — something wants attention.",
             "type": "string",
             "const": "follow-up"
+          }
+        ]
+      },
+      "Hit": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "data": { "$ref": "#/components/schemas/EventHit" },
+              "kind": { "type": "string", "const": "event" }
+            },
+            "required": ["kind", "data"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": { "$ref": "#/components/schemas/EntityHit" },
+              "kind": { "type": "string", "const": "entity" }
+            },
+            "required": ["kind", "data"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": { "$ref": "#/components/schemas/NameHit" },
+              "kind": { "type": "string", "const": "name" }
+            },
+            "required": ["kind", "data"]
           }
         ]
       },
@@ -5830,6 +6423,35 @@
         "required": ["context"]
       },
       "Label": { "type": "string" },
+      "LensResponse": {
+        "description": "All responses the lens domain can produce.",
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "data": { "$ref": "#/components/schemas/ParsedLensResponse" },
+              "type": { "type": "string", "const": "parsed" }
+            },
+            "required": ["type", "data"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": { "$ref": "#/components/schemas/ExplainedLensResponse" },
+              "type": { "type": "string", "const": "explained" }
+            },
+            "required": ["type", "data"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": { "$ref": "#/components/schemas/QueriedLensResponse" },
+              "type": { "type": "string", "const": "queried" }
+            },
+            "required": ["type", "data"]
+          }
+        ]
+      },
       "Level": {
         "type": "object",
         "properties": {
@@ -6058,12 +6680,39 @@
         "additionalProperties": false
       },
       "ListBookmarks": {
-        "anyOf": [{ "$ref": "#/components/schemas/ListBookmarksV1" }]
+        "anyOf": [
+          { "$ref": "#/components/schemas/ListBookmarksV2" },
+          { "$ref": "#/components/schemas/ListBookmarksV1" }
+        ]
       },
       "ListBookmarksV1": {
         "description": "Bounded index parameters — flattens into any list request.",
         "type": "object",
         "properties": {
+          "limit": {
+            "description": "Maximum number of items to return",
+            "allOf": [{ "$ref": "#/components/schemas/Limit" }],
+            "default": 10
+          },
+          "offset": {
+            "description": "Number of items to skip before returning results",
+            "allOf": [{ "$ref": "#/components/schemas/Offset" }],
+            "default": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "ListBookmarksV2": {
+        "description": "Bounded index parameters — flattens into any list request.",
+        "type": "object",
+        "properties": {
+          "from": {
+            "description": "List bookmarks from a peer instead of locally.",
+            "anyOf": [
+              { "$ref": "#/components/schemas/Label" },
+              { "type": "null" }
+            ]
+          },
           "limit": {
             "description": "Maximum number of items to return",
             "allOf": [{ "$ref": "#/components/schemas/Limit" }],
@@ -6613,6 +7262,20 @@
         "properties": { "source": { "$ref": "#/components/schemas/Label" } },
         "additionalProperties": false,
         "required": ["source"]
+      },
+      "NameHit": {
+        "type": "object",
+        "properties": {
+          "kind": { "$ref": "#/components/schemas/NameKind" },
+          "name": { "type": "string" },
+          "relevance": { "$ref": "#/components/schemas/Relevance" },
+          "timestamp": { "type": "string", "format": "date-time" }
+        },
+        "required": ["name", "kind", "timestamp", "relevance"]
+      },
+      "NameKind": {
+        "type": "string",
+        "enum": ["agent", "texture", "level", "kind"]
       },
       "Nature": {
         "type": "object",
@@ -7477,6 +8140,27 @@
           }
         ]
       },
+      "ParseLens": {
+        "anyOf": [{ "$ref": "#/components/schemas/ParseLensV1" }]
+      },
+      "ParseLensV1": {
+        "type": "object",
+        "properties": { "source": { "type": "string" } },
+        "additionalProperties": false,
+        "required": ["source"]
+      },
+      "ParsedLensResponse": {
+        "anyOf": [{ "$ref": "#/components/schemas/ParsedLensResponseV1" }]
+      },
+      "ParsedLensResponseV1": {
+        "type": "object",
+        "properties": {
+          "display": { "type": "string" },
+          "source": { "type": "string" }
+        },
+        "additionalProperties": false,
+        "required": ["source", "display"]
+      },
       "PathItem": {
         "description": "Describes the operations available on a single path.\nA Path Item MAY be empty, due to ACL constraints.\nThe path itself is still exposed to the documentation\nviewer but they will not know which operations and\nparameters are available.",
         "type": "object",
@@ -7570,10 +8254,23 @@
           "created_at": { "type": "string", "format": "date-time" },
           "id": { "type": "string", "format": "uuid" },
           "key": { "$ref": "#/components/schemas/PeerKey" },
-          "name": { "$ref": "#/components/schemas/Label" }
+          "kind": { "$ref": "#/components/schemas/PeerKind" },
+          "name": { "$ref": "#/components/schemas/Label" },
+          "project": {
+            "anyOf": [
+              { "$ref": "#/components/schemas/Label" },
+              { "type": "null" }
+            ]
+          },
+          "ticket": {
+            "anyOf": [
+              { "$ref": "#/components/schemas/Link" },
+              { "type": "null" }
+            ]
+          }
         },
         "additionalProperties": false,
-        "required": ["id", "key", "address", "name", "created_at"]
+        "required": ["id", "key", "address", "name", "kind", "created_at"]
       },
       "PeerAddress": {
         "description": "Base64url-encoded iroh endpoint address (endpoint id + relay + direct addresses)",
@@ -7589,14 +8286,32 @@
           "created_at": { "type": "string", "format": "date-time" },
           "id": { "type": "string", "format": "uuid" },
           "key": { "$ref": "#/components/schemas/PeerKey" },
-          "name": { "$ref": "#/components/schemas/Label" }
+          "kind": { "$ref": "#/components/schemas/PeerKind" },
+          "name": { "$ref": "#/components/schemas/Label" },
+          "project": {
+            "anyOf": [
+              { "$ref": "#/components/schemas/Label" },
+              { "type": "null" }
+            ]
+          },
+          "ticket": {
+            "anyOf": [
+              { "$ref": "#/components/schemas/Link" },
+              { "type": "null" }
+            ]
+          }
         },
         "additionalProperties": false,
-        "required": ["id", "key", "address", "name", "created_at"]
+        "required": ["id", "key", "address", "name", "kind", "created_at"]
       },
       "PeerKey": {
         "description": "Hex-encoded 32-byte ed25519 public key",
         "type": "string"
+      },
+      "PeerKind": {
+        "description": "What kind of relationship this peer represents.\n\nInfered automatically from the ticket URI when the peer is added.\n\n- `Bookmark` — a bookmark-scoped peer, created by `bookmark follow`.\n  The ticket targets a specific bookmark; the peer can be used for\n  collection but not submission.\n- `Repository` — a project-scoped peer, created by `peer add` with a\n  project ticket URI or `peer share`. The ticket targets a project;\n  the peer supports submission and bookmark listing.",
+        "type": "string",
+        "enum": ["bookmark", "project"]
       },
       "PeerLink": {
         "description": "A resource on a peer host, reached through that peer's transport and\nauthorized by a ticket. Bundles the peer's reachability (`PeerAddress`)\nwith a `Link` (target + token).\n\nThis is the external form of a distribution reference — what you get from\n`bookmark share` and what you hand to `bookmark follow`. Displays as an\n`oneiros://<host>/link:<payload>` URI.",
@@ -7666,6 +8381,32 @@
         },
         "additionalProperties": false,
         "required": ["items", "total"]
+      },
+      "Permission": {
+        "description": "A versioned permission — the capability a ticket grants its holder.\n\nUses `#[serde(untagged)]` so `{}` deserializes to `V0` (empty struct,\nimplicit read access) and `{\"operation\": \"read\"}` deserializes to `V1`.",
+        "anyOf": [
+          { "$ref": "#/components/schemas/PermissionV1" },
+          { "$ref": "#/components/schemas/PermissionV0" }
+        ]
+      },
+      "PermissionOp": {
+        "description": "A capability operation that a ticket holder may perform.\n\nThese map to the bridge operations a remote ticket authorizes:\n\n- `BookmarkSubmit` — submit a bookmark to the remote (BridgeSubmitBookmark)\n- `BookmarkList` — list bookmarks on the remote (BridgeListBookmarks)\n\nBookmark collection from a remote uses the existing chronicle diff\nprotocol (BridgeDiff + BridgeFetchEvents) rather than a dedicated\nbridge operation, so no separate permission is needed.\n\nWhen a ticket's `permissions` vec is empty (V0, all existing tickets),\nall operations are granted — the ticket IS the permission.",
+        "type": "string",
+        "enum": ["bookmark-submit", "bookmark-list"]
+      },
+      "PermissionV0": {
+        "description": "V0: implicit read access — the pre-permissions behavior.",
+        "type": "object",
+        "additionalProperties": false
+      },
+      "PermissionV1": {
+        "description": "V1: an explicit operation. This is the latest version.",
+        "type": "object",
+        "properties": {
+          "operation": { "$ref": "#/components/schemas/PermissionOp" }
+        },
+        "additionalProperties": false,
+        "required": ["operation"]
       },
       "Persona": {
         "type": "object",
@@ -7860,6 +8601,19 @@
         "additionalProperties": false,
         "required": ["id", "name", "created_at", "token"]
       },
+      "ProjectFollowedResponse": {
+        "anyOf": [{ "$ref": "#/components/schemas/ProjectFollowedResponseV1" }]
+      },
+      "ProjectFollowedResponseV1": {
+        "type": "object",
+        "properties": {
+          "peer_id": { "type": "string", "format": "uuid" },
+          "peer_name": { "$ref": "#/components/schemas/Label" },
+          "project": { "$ref": "#/components/schemas/Label" }
+        },
+        "additionalProperties": false,
+        "required": ["peer_name", "peer_id", "project"]
+      },
       "ProjectFoundResponse": {
         "anyOf": [{ "$ref": "#/components/schemas/ProjectFoundResponseV1" }]
       },
@@ -7932,8 +8686,39 @@
               "type": { "type": "string", "const": "replayed" }
             },
             "required": ["type", "data"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": { "$ref": "#/components/schemas/ProjectSharedResponse" },
+              "type": { "type": "string", "const": "shared" }
+            },
+            "required": ["type", "data"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/ProjectFollowedResponse"
+              },
+              "type": { "type": "string", "const": "followed" }
+            },
+            "required": ["type", "data"]
           }
         ]
+      },
+      "ProjectSharedResponse": {
+        "anyOf": [{ "$ref": "#/components/schemas/ProjectSharedResponseV1" }]
+      },
+      "ProjectSharedResponseV1": {
+        "description": "Response to `project share` — contains the issued ticket and URI.",
+        "type": "object",
+        "properties": {
+          "ticket": { "$ref": "#/components/schemas/Ticket" },
+          "uri": { "type": "string" }
+        },
+        "additionalProperties": false,
+        "required": ["ticket", "uri"]
       },
       "ProjectsResponse": {
         "anyOf": [{ "$ref": "#/components/schemas/ProjectsResponseV1" }]
@@ -7949,6 +8734,31 @@
         },
         "additionalProperties": false,
         "required": ["items", "total"]
+      },
+      "QueriedLensResponse": {
+        "anyOf": [{ "$ref": "#/components/schemas/QueriedLensResponseV1" }]
+      },
+      "QueriedLensResponseV1": {
+        "type": "object",
+        "properties": {
+          "hits": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Hit" }
+          },
+          "source": { "type": "string" },
+          "total": { "type": "integer", "format": "uint", "minimum": 0 }
+        },
+        "additionalProperties": false,
+        "required": ["source", "hits", "total"]
+      },
+      "QueryLens": {
+        "anyOf": [{ "$ref": "#/components/schemas/QueryLensV1" }]
+      },
+      "QueryLensV1": {
+        "type": "object",
+        "properties": { "source": { "type": "string" } },
+        "additionalProperties": false,
+        "required": ["source"]
       },
       "QueryStyle": {
         "type": "string",
@@ -8317,6 +9127,23 @@
         },
         "additionalProperties": false,
         "required": ["context"]
+      },
+      "Relevance": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "score": { "type": "number", "format": "double" },
+              "type": { "type": "string", "const": "known" }
+            },
+            "required": ["type", "score"]
+          },
+          {
+            "type": "object",
+            "properties": { "type": { "type": "string", "const": "unknown" } },
+            "required": ["type"]
+          }
+        ]
       },
       "ReplayedResponse": {
         "anyOf": [{ "$ref": "#/components/schemas/ReplayedResponseV1" }]
@@ -9184,6 +10011,15 @@
         "additionalProperties": false,
         "required": ["name"]
       },
+      "ShareProject": {
+        "anyOf": [{ "$ref": "#/components/schemas/ShareProjectV1" }]
+      },
+      "ShareProjectV1": {
+        "type": "object",
+        "properties": { "project": { "$ref": "#/components/schemas/Label" } },
+        "additionalProperties": false,
+        "required": ["project"]
+      },
       "SleepingResponse": {
         "anyOf": [{ "$ref": "#/components/schemas/SleepingResponseV1" }]
       },
@@ -9443,6 +10279,50 @@
         "additionalProperties": false,
         "required": ["key", "description", "hash"]
       },
+      "SubmitBookmark": {
+        "anyOf": [
+          { "$ref": "#/components/schemas/SubmitBookmarkV2" },
+          { "$ref": "#/components/schemas/SubmitBookmarkV1" }
+        ]
+      },
+      "SubmitBookmarkV1": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "description": "Local bookmark name to submit.",
+            "allOf": [{ "$ref": "#/components/schemas/Label" }]
+          },
+          "peer": {
+            "description": "Name of the peer to submit to.",
+            "allOf": [{ "$ref": "#/components/schemas/Label" }]
+          }
+        },
+        "additionalProperties": false,
+        "required": ["peer", "name"]
+      },
+      "SubmitBookmarkV2": {
+        "type": "object",
+        "properties": {
+          "as_name": {
+            "description": "Rename the bookmark on the remote.",
+            "anyOf": [
+              { "$ref": "#/components/schemas/Label" },
+              { "type": "null" }
+            ],
+            "default": null
+          },
+          "name": {
+            "description": "Local bookmark name to submit.",
+            "allOf": [{ "$ref": "#/components/schemas/Label" }]
+          },
+          "peer": {
+            "description": "Name of the peer to submit to.",
+            "allOf": [{ "$ref": "#/components/schemas/Label" }]
+          }
+        },
+        "additionalProperties": false,
+        "required": ["peer", "name"]
+      },
       "SwitchBookmark": {
         "anyOf": [{ "$ref": "#/components/schemas/SwitchBookmarkV1" }]
       },
@@ -9676,6 +10556,11 @@
             "format": "uint64",
             "minimum": 0
           },
+          "permissions": {
+            "description": "Capabilities granted by this ticket. Empty vec = implicit read access\n(V0 behavior for backward compatibility).",
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Permission" }
+          },
           "project_id": { "type": "string", "format": "uuid" },
           "project_name": { "$ref": "#/components/schemas/Label" },
           "revoked_at": { "type": ["string", "null"], "format": "date-time" },
@@ -9715,6 +10600,11 @@
             "type": ["integer", "null"],
             "format": "uint64",
             "minimum": 0
+          },
+          "permissions": {
+            "description": "Capabilities granted by this ticket. Empty vec = implicit read access\n(V0 behavior for backward compatibility).",
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Permission" }
           },
           "project_id": { "type": "string", "format": "uuid" },
           "project_name": { "$ref": "#/components/schemas/Label" },
@@ -9756,6 +10646,11 @@
             "type": ["integer", "null"],
             "format": "uint64",
             "minimum": 0
+          },
+          "permissions": {
+            "description": "Capabilities granted by this ticket. Empty vec = implicit read access\n(V0 behavior for backward compatibility).",
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Permission" }
           },
           "project_id": { "type": "string", "format": "uuid" },
           "project_name": { "$ref": "#/components/schemas/Label" },
@@ -9835,6 +10730,11 @@
             "type": ["integer", "null"],
             "format": "uint64",
             "minimum": 0
+          },
+          "permissions": {
+            "description": "Capabilities granted by this ticket. Empty vec = implicit read access\n(V0 behavior for backward compatibility).",
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Permission" }
           },
           "project_id": { "type": "string", "format": "uuid" },
           "project_name": { "$ref": "#/components/schemas/Label" },
@@ -9941,6 +10841,34 @@
         },
         "additionalProperties": false,
         "required": ["name", "persona", "description", "prompt"]
+      },
+      "UpdateExperienceDescription": {
+        "anyOf": [
+          { "$ref": "#/components/schemas/UpdateExperienceDescriptionV1" }
+        ]
+      },
+      "UpdateExperienceDescriptionV1": {
+        "type": "object",
+        "properties": {
+          "description": { "type": "string" },
+          "id": { "type": "string", "format": "uuid" }
+        },
+        "additionalProperties": false,
+        "required": ["id", "description"]
+      },
+      "UpdateExperienceSensation": {
+        "anyOf": [
+          { "$ref": "#/components/schemas/UpdateExperienceSensationV1" }
+        ]
+      },
+      "UpdateExperienceSensationV1": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "sensation": { "$ref": "#/components/schemas/Label" }
+        },
+        "additionalProperties": false,
+        "required": ["id", "sensation"]
       },
       "UploadStorage": {
         "anyOf": [{ "$ref": "#/components/schemas/UploadStorageV1" }]
@@ -10099,7 +11027,7 @@
     { "name": "agents", "description": "Manage cognitive agents" },
     { "name": "bookmarks", "description": "Manage timeline bookmarks" },
     { "name": "projects", "description": "Manage projects on this host" },
-    { "name": "cognition", "description": "Record and review thoughts" },
+    { "name": "cognitions", "description": "Record and review thoughts" },
     {
       "name": "connections",
       "description": "Draw and manage relationships between entities"
@@ -10117,7 +11045,7 @@
       "description": "Inspect follow records — links between local bookmarks and the sources they track"
     },
     { "name": "levels", "description": "Define memory retention tiers" },
-    { "name": "memory", "description": "Consolidate and review knowledge" },
+    { "name": "memories", "description": "Consolidate and review knowledge" },
     { "name": "natures", "description": "Define kinds of relationships" },
     {
       "name": "peers",
@@ -10137,16 +11065,17 @@
       "name": "host",
       "description": "Host-level initialization and bootstrap"
     },
+    {
+      "name": "lens",
+      "description": "Parse, explain, and execute lens query expressions"
+    },
     { "name": "tenants", "description": "Manage tenants on this host" },
     { "name": "textures", "description": "Define qualities of thought" },
     {
       "name": "tickets",
       "description": "Issue and manage project access tickets"
     },
-    {
-      "name": "trail",
-      "description": "Walk the events ↔ entities bridge — `of <ref>` lists the events that touched an entity; `from <event-id>` lists the entities an event emitted"
-    },
-    { "name": "urges", "description": "Define cognitive drives" }
+    { "name": "trail", "description": "Walk the events ↔ entities bridge" },
+    { "name": "urges", "description": "Define qualities of cognitive drive" }
   ]
 }

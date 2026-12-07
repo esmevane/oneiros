@@ -120,6 +120,42 @@ impl Server {
         Ok(())
     }
 
+    /// Every domain's resource routes, without the dashboard, MCP,
+    /// health, docs, or middleware.
+    pub(crate) fn resource_router() -> ApiRouter<ServerState> {
+        ApiRouter::new()
+            .merge(ActorRequest::router())
+            .merge(AgentRequest::router())
+            .merge(BookmarkRequest::router())
+            .merge(CognitionRequest::router())
+            .merge(ConnectionRequest::router())
+            .merge(ContinuityRequest::router())
+            .merge(ExperienceRequest::router())
+            .merge(FollowRequest::router())
+            .merge(LevelRequest::router())
+            .merge(MemoryRequest::router())
+            .merge(NatureRequest::router())
+            .merge(PeerRequest::router())
+            .merge(PersonaRequest::router())
+            .merge(PressureRequest::router())
+            .merge(ProjectRequest::router().route("/summary", axum::routing::get(summary)))
+            .merge(SearchRequest::router())
+            .merge(SeedRequest::router())
+            .merge(SensationRequest::router())
+            .merge(
+                StorageRequest::router()
+                    .route("/storage/{ref_key}/content", axum::routing::get(content)),
+            )
+            .merge(HostRequest::router())
+            .merge(LensRequest::router())
+            .merge(SliceRequest::router())
+            .merge(TenantRequest::router())
+            .merge(TextureRequest::router())
+            .merge(TicketRequest::router())
+            .merge(TrailRequest::router())
+            .merge(UrgeRequest::router())
+    }
+
     /// Build a router from an already-constructed state. Used by `serve`
     /// once the async bridge binding has completed.
     pub(crate) async fn router_from_state(state: ServerState) -> Router {
@@ -168,36 +204,7 @@ impl Server {
                     )
                 }),
             )
-            .merge(ActorRequest::router())
-            .merge(AgentRequest::router())
-            .merge(BookmarkRequest::router())
-            .merge(CognitionRequest::router())
-            .merge(ConnectionRequest::router())
-            .merge(ContinuityRequest::router())
-            .merge(ExperienceRequest::router())
-            .merge(FollowRequest::router())
-            .merge(LevelRequest::router())
-            .merge(MemoryRequest::router())
-            .merge(NatureRequest::router())
-            .merge(PeerRequest::router())
-            .merge(PersonaRequest::router())
-            .merge(PressureRequest::router())
-            .merge(ProjectRequest::router().route("/summary", axum::routing::get(summary)))
-            .merge(SearchRequest::router())
-            .merge(SeedRequest::router())
-            .merge(SensationRequest::router())
-            .merge(
-                StorageRequest::router()
-                    .route("/storage/{ref_key}/content", axum::routing::get(content)),
-            )
-            .merge(HostRequest::router())
-            .merge(LensRequest::router())
-            .merge(SliceRequest::router())
-            .merge(TenantRequest::router())
-            .merge(TextureRequest::router())
-            .merge(TicketRequest::router())
-            .merge(TrailRequest::router())
-            .merge(UrgeRequest::router())
+            .merge(Self::resource_router())
             // Health check
             .api_route(
                 "/health",

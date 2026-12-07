@@ -22,13 +22,13 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Put,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Put.router(
                 SetSensation::handler,
                 move |op| {
                     let op = docs.transform(op);
                     op.security_requirement("BearerToken")
-                        .input::<NamePathParam<SensationName>>()
                         .response::<200, Json<SensationSetResponse>>()
                 },
             )
@@ -68,7 +68,7 @@ impl SetSensation {
 versioned! {
     #[derive(JsonSchema)]
     #[annotation(ResourceMeta {
-        path: "/{name}",
+        path: "/{name=key}",
         summary: "Show a sensation",
         description: "Retrieve a single quality of experience by name.",
         content: include_str!("../features/skills/show.md"),
@@ -76,13 +76,13 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Get,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Get.router(
                 GetSensation::handler,
                 move |op| {
                     let op = docs.transform(op);
                     op.security_requirement("BearerToken")
-                        .input::<NamePathParam<SensationName>>()
                         .response::<200, Json<SensationDetailsResponse>>()
                 },
             )
@@ -119,13 +119,13 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Delete,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Delete.router(
                 RemoveSensation::handler,
                 move |op| {
                     let op = docs.transform(op);
                     op.security_requirement("BearerToken")
-                        .input::<NamePathParam<SensationName>>()
                         .response::<200, Json<SensationRemovedResponse>>()
                 },
             )
@@ -167,6 +167,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Get,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Get.router(
                 ListSensations::handler,
@@ -196,29 +197,6 @@ impl ListSensations {
     ) -> Result<Json<SensationResponse>, SensationError> {
         Ok(Json(SensationService::list(&scope, &params).await?))
     }
-}
-
-resource_requests! {
-    SetSensation => |this, client| {
-        let SetSensation::V1(body) = this;
-        client.put(&format!("/sensations/{}", body.name), this).await
-    },
-    GetSensation => |this, client| {
-        let GetSensation::V1(lookup) = this;
-        client.get(&format!("/sensations/{}", lookup.key)).await
-    },
-    RemoveSensation => |this, client| {
-        let RemoveSensation::V1(removal) = this;
-        client.delete(&format!("/sensations/{}", removal.name)).await
-    },
-    ListSensations => |this, client| {
-        let ListSensations::V1(listing) = this;
-        let path = QueryPath::new("/sensations")
-            .param("limit", listing.filters.limit)
-            .param("offset", listing.filters.offset)
-            .finish();
-        client.get(&path).await
-    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, Kinded)]

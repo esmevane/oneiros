@@ -18,13 +18,13 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Get,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Get.router(
                 GetPressure::handler,
                 move |op| {
                     let op = docs.transform(op);
                     op.security_requirement("BearerToken")
-                        .input::<AgentPathParam<AgentName>>()
                         .response::<200, Json<ReadingsResponse>>()
                 },
             )
@@ -65,6 +65,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Get,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Get.router(
                 ListPressures::handler,
@@ -88,13 +89,6 @@ impl ListPressures {
     ) -> Result<Json<PressureResponse>, PressureError> {
         Ok(Json(PressureService::list(&context).await?))
     }
-}
-
-resource_requests! {
-    GetPressure => |this, client| {
-        let GetPressure::V1(lookup) = this;
-        client.get(&format!("/pressures/{}", lookup.agent)).await
-    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, Kinded)]

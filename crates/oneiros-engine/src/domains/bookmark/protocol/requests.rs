@@ -22,6 +22,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Post,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Post.router(
                 CreateBookmark::handler,
@@ -73,6 +74,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Post,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Post.router(
                 SwitchBookmark::handler,
@@ -119,6 +121,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Post,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Post.router(
                 MergeBookmark::handler,
@@ -165,6 +168,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Get,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Get.router(
                 ListBookmarks::handler,
@@ -240,6 +244,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Post,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Post.router(
                 ShareBookmark::handler,
@@ -288,6 +293,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Post,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Post.router(
                 FollowBookmark::handler,
@@ -337,6 +343,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Post,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Post.router(
                 CollectBookmark::handler,
@@ -414,6 +421,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Post,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Post.router(
                 UnfollowBookmark::handler,
@@ -460,6 +468,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Post,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Post.router(
                 SubmitBookmark::handler,
@@ -507,36 +516,6 @@ impl SubmitBookmark {
             BookmarkService::submit(&scope, &state, context.project_name(), &body).await?,
         ))
     }
-}
-
-resource_requests! {
-    CreateBookmark => |this, client| { client.post("/bookmarks", this).await },
-    SwitchBookmark => |this, client| { client.post("/bookmarks/switch", this).await },
-    MergeBookmark => |this, client| { client.post("/bookmarks/merge", this).await },
-    ListBookmarks => |this, client| {
-        match this {
-            ListBookmarks::V2(v2) => {
-                let path = QueryPath::new("/bookmarks")
-                    .param("limit", v2.filters.limit)
-                    .param("offset", v2.filters.offset)
-                    .maybe_param("from", v2.from.as_ref())
-                    .finish();
-                client.get(&path).await
-            }
-            ListBookmarks::V1(v1) => {
-                let path = QueryPath::new("/bookmarks")
-                    .param("limit", v1.filters.limit)
-                    .param("offset", v1.filters.offset)
-                    .finish();
-                client.get(&path).await
-            }
-        }
-    },
-    ShareBookmark => |this, client| { client.post("/bookmarks/share", this).await },
-    FollowBookmark => |this, client| { client.post("/bookmarks/follow", this).await },
-    CollectBookmark => |this, client| { client.post("/bookmarks/collect", this).await },
-    UnfollowBookmark => |this, client| { client.post("/bookmarks/unfollow", this).await },
-    SubmitBookmark => |this, client| { client.post("/bookmarks/submit", this).await }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, Kinded)]

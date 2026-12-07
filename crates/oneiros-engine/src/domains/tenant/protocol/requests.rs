@@ -22,6 +22,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Post,
+        tier: ResourceTier::Host,
         build: |docs| {
             ResourceMethod::Post.router(
                 CreateTenant::handler,
@@ -54,7 +55,7 @@ impl CreateTenant {
 versioned! {
     #[derive(JsonSchema)]
     #[annotation(ResourceMeta {
-        path: "/{id}",
+        path: "/{id=key}",
         summary: "Show a tenant",
         description: "Retrieve details for a specific tenant project on this host.",
         content: include_str!("../features/skills/get.md"),
@@ -62,12 +63,13 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Get,
+        tier: ResourceTier::Host,
         build: |docs| {
             ResourceMethod::Get.router(
                 GetTenant::handler,
                 move |op| {
                     let op = docs.transform(op);
-                    op.input::<IdPathParam<TenantId>>().response::<200, Json<TenantFoundResponse>>()
+                    op.response::<200, Json<TenantFoundResponse>>()
                 },
             )
         },
@@ -102,6 +104,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Get,
+        tier: ResourceTier::Host,
         build: |docs| {
             ResourceMethod::Get.router(
                 ListTenants::handler,
@@ -130,24 +133,6 @@ impl ListTenants {
     ) -> Result<Json<TenantResponse>, TenantError> {
         Ok(Json(TenantService::list(&scope, &params).await?))
     }
-}
-
-resource_requests! {
-    CreateTenant => |this, client| {
-        client.host_tier().post("/tenants", this).await
-    },
-    GetTenant => |this, client| {
-        let GetTenant::V1(lookup) = this;
-        client.host_tier().get(&format!("/tenants/{}", lookup.key)).await
-    },
-    ListTenants => |this, client| {
-        let ListTenants::V1(listing) = this;
-        let path = QueryPath::new("/tenants")
-            .param("limit", listing.filters.limit)
-            .param("offset", listing.filters.offset)
-            .finish();
-        client.host_tier().get(&path).await
-    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, Kinded)]

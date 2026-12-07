@@ -18,6 +18,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Post,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Post.router(
                 SeedCore::handler,
@@ -54,6 +55,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Post,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Post.router(
                 SeedAgents::handler,

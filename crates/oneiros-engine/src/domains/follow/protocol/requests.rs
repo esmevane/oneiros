@@ -13,7 +13,7 @@ use crate::*;
 versioned! {
     #[derive(JsonSchema)]
     #[annotation(ResourceMeta {
-        path: "/{id}",
+        path: "/{id=key}",
         summary: "Get a follow",
         description: "Retrieve a single follow record by its identifier.",
         content: include_str!("../features/skills/get.md"),
@@ -21,12 +21,13 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Get,
+        tier: ResourceTier::Host,
         build: |docs| {
             ResourceMethod::Get.router(
                 GetFollow::handler,
                 move |op| {
                     let op = docs.transform(op);
-                    op.input::<IdPathParam<FollowId>>().response::<200, Json<FollowFoundResponse>>()
+                    op.response::<200, Json<FollowFoundResponse>>()
                 },
             )
         },
@@ -67,6 +68,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Get,
+        tier: ResourceTier::Host,
         build: |docs| {
             ResourceMethod::Get.router(
                 ListFollows::handler,
@@ -114,21 +116,6 @@ impl ListFollows {
 
         Ok(Json(Response::new(FollowResponse::Listed(inner))))
     }
-}
-
-resource_requests! {
-    GetFollow => |this, client| {
-        let GetFollow::V1(lookup) = this;
-        client.host_tier().get(&format!("/follows/{}", lookup.key)).await
-    },
-    ListFollows => |this, client| {
-        let ListFollows::V1(listing) = this;
-        let path = QueryPath::new("/follows")
-            .param("limit", listing.filters.limit)
-            .param("offset", listing.filters.offset)
-            .finish();
-        client.host_tier().get(&path).await
-    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, Kinded)]

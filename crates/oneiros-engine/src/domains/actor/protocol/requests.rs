@@ -22,6 +22,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Post,
+        tier: ResourceTier::Host,
         build: |docs| {
             ResourceMethod::Post.router(
                 CreateActor::handler,
@@ -56,7 +57,7 @@ impl CreateActor {
 versioned! {
     #[derive(JsonSchema)]
     #[annotation(ResourceMeta {
-        path: "/{id}",
+        path: "/{id=key}",
         summary: "Get an actor",
         description: "Look up a specific actor by ID within the current tenant.",
         content: include_str!("../features/skills/get.md"),
@@ -64,12 +65,13 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Get,
+        tier: ResourceTier::Host,
         build: |docs| {
             ResourceMethod::Get.router(
                 GetActor::handler,
                 move |op| {
                     let op = docs.transform(op);
-                    op.input::<IdPathParam<ActorId>>().response::<200, Json<ActorFoundResponse>>()
+                    op.response::<200, Json<ActorFoundResponse>>()
                 },
             )
         },
@@ -104,6 +106,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Get,
+        tier: ResourceTier::Host,
         build: |docs| {
             ResourceMethod::Get.router(
                 ListActors::handler,
@@ -131,22 +134,6 @@ impl ListActors {
         Query(params): Query<ListActors>,
     ) -> Result<Json<ActorResponse>, ActorError> {
         Ok(Json(ActorService::list(&scope, &params).await?))
-    }
-}
-
-resource_requests! {
-    CreateActor => |this, client| { client.host_tier().post("/actors", this).await },
-    GetActor => |this, client| {
-        let GetActor::V1(lookup) = this;
-        client.host_tier().get(&format!("/actors/{}", lookup.key)).await
-    },
-    ListActors => |this, client| {
-        let ListActors::V1(listing) = this;
-        let path = QueryPath::new("/actors")
-            .param("limit", listing.filters.limit)
-            .param("offset", listing.filters.offset)
-            .finish();
-        client.host_tier().get(&path).await
     }
 }
 

@@ -22,6 +22,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Post,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Post.router(
                 CreateConnection::handler,
@@ -56,7 +57,7 @@ impl CreateConnection {
 versioned! {
     #[derive(JsonSchema)]
     #[annotation(ResourceMeta {
-        path: "/{id}",
+        path: "/{id=key}",
         summary: "Get a connection",
         description: "Look up the details of a specific relationship by ID.",
         content: include_str!("../features/skills/show.md"),
@@ -64,12 +65,13 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Get,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Get.router(
                 GetConnection::handler,
                 move |op| {
                     let op = docs.transform(op);
-                    op.security_requirement("BearerToken").input::<IdPathParam<ConnectionId>>().response::<200, Json<ConnectionDetailsResponse>>()
+                    op.security_requirement("BearerToken").response::<200, Json<ConnectionDetailsResponse>>()
                 },
             )
         },
@@ -105,6 +107,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Get,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Get.router(
                 ListConnections::handler,
@@ -146,7 +149,7 @@ impl ListConnections {
 versioned! {
     #[derive(JsonSchema)]
     #[annotation(ResourceMeta {
-        path: "/{id}",
+        path: "/{id=key}",
         summary: "Remove a connection",
         description: "Delete a relationship between entities, removing it from the graph.",
         content: include_str!("../features/skills/remove.md"),
@@ -154,6 +157,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Delete,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Delete.router(
                 RemoveConnection::handler,
@@ -186,28 +190,6 @@ impl RemoveConnection {
             )
             .await?,
         ))
-    }
-}
-
-resource_requests! {
-    CreateConnection => |this, client| { client.post("/connections", this).await },
-    GetConnection => |this, client| {
-        let GetConnection::V1(lookup) = this;
-        client.get(&format!("/connections/{}", lookup.key)).await
-    },
-    ListConnections => |this, client| {
-        let ListConnections::V1(listing) = this;
-        let path = QueryPath::new("/connections")
-            .maybe_param("entity", listing.entity.as_ref())
-            .maybe_param("lens", listing.lens.as_ref())
-            .param("limit", listing.filters.limit)
-            .param("offset", listing.filters.offset)
-            .finish();
-        client.get(&path).await
-    },
-    RemoveConnection => |this, client| {
-        let RemoveConnection::V1(removal) = this;
-        client.delete(&format!("/connections/{}", removal.key)).await
     }
 }
 

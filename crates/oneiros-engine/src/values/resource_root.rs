@@ -24,8 +24,19 @@ where
     /// Route prefix for this domain. Defaults to LABEL.
     const PREFIX: &'static str = Self::LABEL;
 
+    /// The full URL template a domain-relative `path` is served at —
+    /// `"/"` mounts at the bare prefix.
+    fn template(path: &str) -> RouteTemplate {
+        match path {
+            "/" => RouteTemplate::new(format!("/{}", Self::PREFIX)),
+            path => RouteTemplate::new(format!("/{}{path}", Self::PREFIX)),
+        }
+    }
+
     fn meta_for(kind: <Self as Kinded>::Kind) -> Option<ResourceMeta>;
     fn handler_for(kind: <Self as Kinded>::Kind) -> Option<ResourceHandler>;
+    /// Documents the path parameters of a routed kind, from its template.
+    fn path_docs_for(kind: <Self as Kinded>::Kind) -> Option<PathDocs>;
 
     fn tag() -> Tag {
         Tag::builder()
@@ -41,6 +52,7 @@ where
             .nickname(kind.to_string())
             .summary(meta.summary)
             .description(meta.description)
+            .path_docs(Self::path_docs_for(kind).expect("routed kind should have path docs"))
             .build()
     }
 
@@ -49,11 +61,14 @@ where
         Self: Sized,
         <Self as Kinded>::Kind: 'static,
     {
-        let mut by_path: BTreeMap<&'static str, Vec<<Self as Kinded>::Kind>> = BTreeMap::new();
+        // Grouped by the documented path, so routes whose placeholders
+        // bind different fields (`/{name}`, `/{name=key}`) share one route.
+        let mut by_path: BTreeMap<String, Vec<<Self as Kinded>::Kind>> = BTreeMap::new();
         for kind in <Self as Kinded>::Kind::all() {
             if let Some(meta) = Self::meta_for(*kind).filter(|_| Self::handler_for(*kind).is_some())
             {
-                by_path.entry(meta.path).or_default().push(*kind);
+                let path = RouteTemplate::new(meta.path).path();
+                by_path.entry(path).or_default().push(*kind);
             }
         }
 
@@ -69,7 +84,7 @@ where
                 })
                 .reduce(|a, b| a.merge(b))
                 .unwrap();
-            inner = inner.api_route(path, methods);
+            inner = inner.api_route(&path, methods);
         }
 
         ApiRouter::new().nest(&format!("/{}", Self::PREFIX), inner)
@@ -92,4 +107,16 @@ where
             })
             .collect()
     }
+}
+
+/// Where a request type is served: its HTTP method, credential tier, and
+/// full URL template.
+///
+/// `resource_root!` implements this for every request in `operations`,
+/// from the same annotations `ResourceRoot::router` mounts, so a client
+/// that builds its URL from here can't drift from the server.
+pub(crate) trait ResourceRoute {
+    fn method() -> ResourceMethod;
+    fn tier() -> ResourceTier;
+    fn template() -> RouteTemplate;
 }

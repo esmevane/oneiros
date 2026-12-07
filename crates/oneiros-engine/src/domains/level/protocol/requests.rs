@@ -22,13 +22,13 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Put,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Put.router(
                 SetLevel::handler,
                 move |op| {
                     let op = docs.transform(op);
                     op.security_requirement("BearerToken")
-                        .input::<NamePathParam<LevelName>>()
                         .response::<200, Json<LevelSetResponse>>()
                 },
             )
@@ -68,7 +68,7 @@ impl SetLevel {
 versioned! {
     #[derive(JsonSchema)]
     #[annotation(ResourceMeta {
-        path: "/{name}",
+        path: "/{name=key}",
         summary: "Get a level",
         description: "Look up the configuration of a specific memory retention level by name.",
         content: include_str!("../features/skills/show.md"),
@@ -76,13 +76,13 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Get,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Get.router(
                 GetLevel::handler,
                 move |op| {
                     let op = docs.transform(op);
                     op.security_requirement("BearerToken")
-                        .input::<NamePathParam<LevelName>>()
                         .response::<200, Json<LevelDetailsResponse>>()
                 },
             )
@@ -118,6 +118,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Get,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Get.router(
                 ListLevels::handler,
@@ -160,13 +161,13 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Delete,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Delete.router(
                 RemoveLevel::handler,
                 move |op| {
                     let op = docs.transform(op);
                     op.security_requirement("BearerToken")
-                        .input::<NamePathParam<LevelName>>()
                         .response::<200, Json<LevelRemovedResponse>>()
                 },
             )
@@ -195,29 +196,6 @@ impl RemoveLevel {
             .await?,
         ))
     }
-}
-
-resource_requests! {
-    SetLevel => |this, client| {
-        let SetLevel::V1(body) = this;
-        client.put(&format!("/levels/{}", body.name), this).await
-    },
-    GetLevel => |this, client| {
-        let GetLevel::V1(lookup) = this;
-        client.get(&format!("/levels/{}", lookup.key)).await
-    },
-    RemoveLevel => |this, client| {
-        let RemoveLevel::V1(removal) = this;
-        client.delete(&format!("/levels/{}", removal.name)).await
-    },
-    ListLevels => |this, client| {
-        let ListLevels::V1(listing) = this;
-        let path = QueryPath::new("/levels")
-            .param("limit", listing.filters.limit)
-            .param("offset", listing.filters.offset)
-            .finish();
-        client.get(&path).await
-    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, Kinded)]

@@ -22,13 +22,13 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Put,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Put.router(
                 SetNature::handler,
                 move |op| {
                     let op = docs.transform(op);
                     op.security_requirement("BearerToken")
-                        .input::<NamePathParam<NatureName>>()
                         .response::<200, Json<NatureSetResponse>>()
                 },
             )
@@ -68,7 +68,7 @@ impl SetNature {
 versioned! {
     #[derive(JsonSchema)]
     #[annotation(ResourceMeta {
-        path: "/{name}",
+        path: "/{name=key}",
         summary: "Get a nature",
         description: "Look up the definition of a specific relationship kind by name.",
         content: include_str!("../features/skills/show.md"),
@@ -76,13 +76,13 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Get,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Get.router(
                 GetNature::handler,
                 move |op| {
                     let op = docs.transform(op);
                     op.security_requirement("BearerToken")
-                        .input::<NamePathParam<NatureName>>()
                         .response::<200, Json<NatureDetailsResponse>>()
                 },
             )
@@ -118,6 +118,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Get,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Get.router(
                 ListNatures::handler,
@@ -160,13 +161,13 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Delete,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Delete.router(
                 RemoveNature::handler,
                 move |op| {
                     let op = docs.transform(op);
                     op.security_requirement("BearerToken")
-                        .input::<NamePathParam<NatureName>>()
                         .response::<200, Json<NatureRemovedResponse>>()
                 },
             )
@@ -195,29 +196,6 @@ impl RemoveNature {
             .await?,
         ))
     }
-}
-
-resource_requests! {
-    SetNature => |this, client| {
-        let SetNature::V1(body) = this;
-        client.put(&format!("/natures/{}", body.name), this).await
-    },
-    GetNature => |this, client| {
-        let GetNature::V1(lookup) = this;
-        client.get(&format!("/natures/{}", lookup.key)).await
-    },
-    RemoveNature => |this, client| {
-        let RemoveNature::V1(removal) = this;
-        client.delete(&format!("/natures/{}", removal.name)).await
-    },
-    ListNatures => |this, client| {
-        let ListNatures::V1(listing) = this;
-        let path = QueryPath::new("/natures")
-            .param("limit", listing.filters.limit)
-            .param("offset", listing.filters.offset)
-            .finish();
-        client.get(&path).await
-    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, Kinded)]

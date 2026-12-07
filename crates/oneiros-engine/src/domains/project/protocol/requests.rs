@@ -24,6 +24,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Post,
+        tier: ResourceTier::Host,
         build: |docs| {
             ResourceMethod::Post.router(
                 CreateProject::handler,
@@ -62,7 +63,7 @@ impl CreateProject {
 versioned! {
     #[derive(JsonSchema)]
     #[annotation(ResourceMeta {
-        path: "/{name}",
+        path: "/{name=key}",
         summary: "Get a project",
         description: "Look up details for a specific project by name or ID.",
         content: include_str!("../features/skills/get.md"),
@@ -70,12 +71,13 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Get,
+        tier: ResourceTier::Host,
         build: |docs| {
             ResourceMethod::Get.router(
                 GetProject::handler,
                 move |op| {
                     let op = docs.transform(op);
-                    op.input::<NamePathParam<ProjectName>>().response::<200, Json<ProjectFoundResponse>>()
+                    op.response::<200, Json<ProjectFoundResponse>>()
                 },
             )
         },
@@ -110,6 +112,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Get,
+        tier: ResourceTier::Host,
         build: |docs| {
             ResourceMethod::Get.router(
                 ListProjects::handler,
@@ -204,6 +207,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Post,
+        tier: ResourceTier::Host,
         build: |docs| {
             ResourceMethod::Post.router(
                 ShareProject::handler,
@@ -245,6 +249,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Post,
+        tier: ResourceTier::Host,
         build: |docs| {
             ResourceMethod::Post.router(
                 FollowProject::handler,
@@ -325,30 +330,6 @@ pub(crate) async fn summary(
     };
 
     Ok(Json(summary))
-}
-
-resource_requests! {
-    CreateProject => |this, client| {
-        client.host_tier().post("/projects", this).await
-    },
-    GetProject => |this, client| {
-        let GetProject::V1(lookup) = this;
-        client.host_tier().get(&format!("/projects/{}", lookup.key)).await
-    },
-    ListProjects => |this, client| {
-        let ListProjects::V1(listing) = this;
-        let path = QueryPath::new("/projects")
-            .param("limit", listing.filters.limit)
-            .param("offset", listing.filters.offset)
-            .finish();
-        client.host_tier().get(&path).await
-    },
-    ShareProject => |this, client| {
-        client.host_tier().post("/projects/share", this).await
-    },
-    FollowProject => |this, client| {
-        client.host_tier().post("/projects/follow", this).await
-    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, Kinded)]

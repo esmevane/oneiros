@@ -20,6 +20,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Post,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Post.router(
                 ParseLens::handler,
@@ -58,6 +59,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Post,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Post.router(
                 ExplainLens::handler,
@@ -97,6 +99,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Post,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Post.router(
                 QueryLens::handler,
@@ -126,18 +129,6 @@ impl QueryLens {
             LensService::query(&scope, state.canons(), &body).await?,
         ))
     }
-}
-
-resource_requests! {
-    ParseLens => |this, client| {
-        client.post("/lens/parse", this).await
-    },
-    ExplainLens => |this, client| {
-        client.post("/lens/explain", this).await
-    },
-    QueryLens => |this, client| {
-        client.post("/lens/query", this).await
-    },
 }
 
 #[allow(clippy::enum_variant_names)]

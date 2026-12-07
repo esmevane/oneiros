@@ -484,10 +484,17 @@ impl<'a> ContinuityClient<'a> {
         agent: &AgentName,
         overrides: &DreamOverrides,
     ) -> Result<ContinuityResponse, ClientError> {
-        // The `DreamAgent` request hard-codes `DreamOverrides::default()`
-        // when serializing to a URL; tests that want explicit overrides
-        // build the path here and call the raw client.
-        let path = dream_path(agent, overrides);
+        // `DreamAgent` doesn't carry overrides — the handler reads them
+        // from the query string — so tests that want explicit overrides
+        // append them to the request's own path and call the raw client.
+        let request: DreamAgent = DreamAgent::builder_v1().agent(agent.clone()).build().into();
+        let call = RouteCall::of(&request)?;
+        let overrides = serde_urlencoded::to_string(overrides)
+            .map_err(|error| ClientError::InvalidRequest(error.to_string()))?;
+        let path = match overrides.as_str() {
+            "" => call.path().to_string(),
+            overrides => format!("{}?{overrides}", call.path()),
+        };
         let bytes = self.client.post(&path, &serde_json::Value::Null).await?;
         decode(bytes, "continuity")
     }
@@ -1004,6 +1011,253 @@ impl<'a> HostClient<'a> {
     pub(crate) async fn init(&self, request: &InitHost) -> Result<HostResponse, ClientError> {
         let bytes = request.execute_request(self.client).await?;
         decode(bytes, "host")
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Route probe.
+// ---------------------------------------------------------------------------
+
+/// A server that answers every resource route with what it received,
+/// instead of running the handler.
+///
+/// It mounts the real resource router (`Server::resource_router`) with an
+/// echoing route layer, so a request only reaches the echo when the router
+/// would have dispatched it there. `agree` sends a request through its
+/// real `ClientRequest` impl and reports the route it reached next to the
+/// route it declares, and the request the server would decode next to the
+/// one that was sent.
+pub(crate) struct RouteProbe {
+    client: Client,
+    routes: std::sync::Arc<ProbeRoutes>,
+    _dir: tempfile::TempDir,
+    _server: tokio::task::JoinHandle<()>,
+}
+
+/// The probe's view of the router, as `(method, template)` pairs.
+#[derive(Default)]
+struct ProbeRoutes {
+    /// Every documented resource route — known once the API is finished.
+    served: std::sync::OnceLock<std::collections::BTreeSet<(String, String)>>,
+    visited: std::sync::Mutex<std::collections::BTreeSet<(String, String)>>,
+}
+
+/// What one request looked like from both ends of the wire. Nulls are
+/// dropped from `sent` and `received`, so a request that the server
+/// upcasts to a newer version still compares equal.
+#[derive(Debug)]
+pub(crate) struct RouteAgreement {
+    pub(crate) request: &'static str,
+    /// `(method, documented path)` from the request's `ResourceRoute`.
+    pub(crate) declared: (String, String),
+    /// `(method, matched path)` the router dispatched to, or the client
+    /// error when it dispatched nowhere.
+    pub(crate) served: (String, String),
+    pub(crate) sent: serde_json::Value,
+    /// The request rebuilt from the path, query, and body the server saw,
+    /// the way the handlers extract it: path parameters (under the fields
+    /// their template binds them to) plus the query for
+    /// GET and DELETE, the body with path parameters laid over it for POST
+    /// and PUT.
+    pub(crate) received: serde_json::Value,
+}
+
+/// The parts of a request the echo layer saw.
+#[derive(serde::Serialize, serde::Deserialize)]
+struct ProbeEcho {
+    method: String,
+    matched: String,
+    params: Vec<(String, String)>,
+    query: Option<String>,
+    body: Option<serde_json::Value>,
+}
+
+impl RouteProbe {
+    pub(crate) async fn new() -> Result<Self, Box<dyn core::error::Error>> {
+        let dir = tempfile::tempdir()?;
+        let config = Config::builder()
+            .data_dir(dir.path().to_path_buf())
+            .database(DatabaseConfig::builder().mode(DatabaseMode::Memory).build())
+            .build();
+        let state = ServerState::bind(config).await?;
+
+        let routes = std::sync::Arc::new(ProbeRoutes::default());
+        let mut api = aide::openapi::OpenApi::default();
+        let router = Server::resource_router()
+            .route_layer(axum::middleware::from_fn_with_state(
+                routes.clone(),
+                probe_echo,
+            ))
+            .finish_api(&mut api)
+            .with_state(state);
+
+        let served = api
+            .paths
+            .iter()
+            .flat_map(|paths| paths.iter())
+            .filter_map(|(path, item)| item.as_item().map(|item| (path, item)))
+            .flat_map(|(path, item)| {
+                item.iter()
+                    .map(move |(method, _)| (method.to_uppercase(), path.clone()))
+            })
+            .collect();
+        routes.served.set(served).ok();
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+        let address = listener.local_addr()?;
+        let server = tokio::spawn(async move {
+            axum::serve(listener, router).await.ok();
+        });
+
+        Ok(Self {
+            client: Client::new(format!("http://{address}")),
+            routes,
+            _dir: dir,
+            _server: server,
+        })
+    }
+
+    /// Send `request` through its client and compare both ends.
+    pub(crate) async fn agree<R>(&self, request: R) -> RouteAgreement
+    where
+        R: ClientRequest<Error = ClientError>
+            + ResourceRoute
+            + serde::Serialize
+            + serde::de::DeserializeOwned,
+    {
+        let name = core::any::type_name::<R>();
+        let request_name = name.rsplit("::").next().unwrap_or(name);
+        let template = R::template();
+        let declared = (R::method().as_str().to_string(), template.path());
+        let sent = without_nulls(serde_json::to_value(&request).expect("request serializes"));
+
+        let echo = match request.execute_request(&self.client).await {
+            Ok(bytes) => serde_json::from_slice::<ProbeEcho>(&bytes).expect("probe echo"),
+            Err(error) => {
+                return RouteAgreement {
+                    request: request_name,
+                    declared,
+                    served: (error.to_string(), String::new()),
+                    sent,
+                    received: serde_json::Value::Null,
+                };
+            }
+        };
+
+        // Path parameters arrive under their documented names; the
+        // template says which request field each one fills.
+        let params: Vec<(String, String)> = echo
+            .params
+            .into_iter()
+            .map(|(name, value)| {
+                let field = template
+                    .params()
+                    .into_iter()
+                    .find(|param| param.name == name)
+                    .map_or(name.clone(), |param| param.field.to_string());
+                (field, value)
+            })
+            .collect();
+
+        let decoded = match echo.method.as_str() {
+            "GET" | "DELETE" => {
+                let mut form = form_urlencoded::Serializer::new(String::new());
+                form.extend_pairs(&params);
+                if let Some(query) = &echo.query {
+                    form.extend_pairs(form_urlencoded::parse(query.as_bytes()));
+                }
+                serde_urlencoded::from_str::<R>(&form.finish()).map_err(|error| error.to_string())
+            }
+            _ => {
+                let mut body = match echo.body {
+                    Some(serde_json::Value::Object(body)) => body,
+                    _ => serde_json::Map::new(),
+                };
+                for (key, value) in params {
+                    body.insert(key, serde_json::Value::String(value));
+                }
+                serde_json::from_value::<R>(serde_json::Value::Object(body))
+                    .map_err(|error| error.to_string())
+            }
+        };
+        let received = match decoded {
+            Ok(decoded) => {
+                without_nulls(serde_json::to_value(&decoded).expect("request serializes"))
+            }
+            Err(error) => serde_json::Value::String(format!("undecodable: {error}")),
+        };
+
+        RouteAgreement {
+            request: request_name,
+            declared,
+            served: (echo.method, echo.matched),
+            sent,
+            received,
+        }
+    }
+
+    /// Documented resource routes no `agree` call has reached, as
+    /// `(method, template)`.
+    pub(crate) fn unvisited(&self) -> Vec<(String, String)> {
+        let visited = self.routes.visited.lock().expect("probe visits");
+        let served = self.routes.served.get().expect("probe routes");
+        served.difference(&visited).cloned().collect()
+    }
+}
+
+/// The probe's route layer: records the visit and echoes the request,
+/// never calling the handler.
+///
+/// A route layer wraps the whole method router, method-not-allowed
+/// fallback included, so the layer itself refuses methods the route
+/// doesn't serve.
+async fn probe_echo(
+    axum::extract::State(routes): axum::extract::State<std::sync::Arc<ProbeRoutes>>,
+    matched: axum::extract::MatchedPath,
+    params: axum::extract::RawPathParams,
+    request: axum::extract::Request,
+    _next: axum::middleware::Next,
+) -> Result<axum::Json<ProbeEcho>, axum::http::StatusCode> {
+    let method = request.method().to_string();
+    let matched = matched.as_str().to_string();
+    let route = (method.clone(), matched.clone());
+    if !routes
+        .served
+        .get()
+        .is_some_and(|served| served.contains(&route))
+    {
+        return Err(axum::http::StatusCode::METHOD_NOT_ALLOWED);
+    }
+    let params = params
+        .iter()
+        .map(|(key, value)| (key.to_string(), value.to_string()))
+        .collect();
+    let query = request.uri().query().map(str::to_string);
+    let body = axum::body::to_bytes(request.into_body(), usize::MAX)
+        .await
+        .expect("probe body");
+    let body = (!body.is_empty()).then(|| serde_json::from_slice(&body).expect("JSON body"));
+
+    routes.visited.lock().expect("probe visits").insert(route);
+
+    Ok(axum::Json(ProbeEcho {
+        method,
+        matched,
+        params,
+        query,
+        body,
+    }))
+}
+
+fn without_nulls(value: serde_json::Value) -> serde_json::Value {
+    match value {
+        serde_json::Value::Object(map) => map
+            .into_iter()
+            .filter(|(_, value)| !value.is_null())
+            .map(|(key, value)| (key, without_nulls(value)))
+            .collect(),
+        serde_json::Value::Array(items) => items.into_iter().map(without_nulls).collect(),
+        other => other,
     }
 }
 
