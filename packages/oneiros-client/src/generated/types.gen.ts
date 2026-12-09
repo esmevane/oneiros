@@ -189,11 +189,14 @@ export type Bookmark = {
 /**
  * The outcome of a successful `bookmark collect` — how many events were
  * received and the new checkpoint after applying them.
+ *
+ * When collecting from a follow, `follow_id` is set. When collecting
+ * directly from a remote (via `--remote`), `follow_id` is `None`.
  */
 export type BookmarkCollectResult = {
   checkpoint: Checkpoint;
   events_received: number;
-  follow_id: string;
+  follow_id?: string | null;
 };
 
 export type BookmarkCreatedResponse = BookmarkCreatedResponseV1;
@@ -271,6 +274,10 @@ export type BookmarkResponse =
   | {
       data: BookmarkUnfollowedResponse;
       type: "unfollowed";
+    }
+  | {
+      data: BookmarkSubmitResult;
+      type: "submitted";
     };
 
 /**
@@ -282,6 +289,15 @@ export type BookmarkResponse =
 export type BookmarkShareResult = {
   ticket: Ticket;
   uri: string;
+};
+
+/**
+ * The outcome of a successful `bookmark submit`.
+ */
+export type BookmarkSubmitResult = {
+  accepted: boolean;
+  bookmark_name: Label;
+  reason?: string | null;
 };
 
 export type BookmarkSwitchedResponse = BookmarkSwitchedResponseV1;
@@ -419,9 +435,29 @@ export type CognitionsResponseV1 = {
   total: number;
 };
 
-export type CollectBookmark = CollectBookmarkV1;
+export type CollectBookmark = CollectBookmarkV2 | CollectBookmarkV1;
 
 export type CollectBookmarkV1 = {
+  /**
+   * For follow-based collect: the local bookmark name.
+   */
+  name: Label;
+};
+
+export type CollectBookmarkV2 = {
+  /**
+   * Local name to assign when collecting from a peer.
+   * Defaults to the peer bookmark name.
+   */
+  as_name?: Label | null;
+  /**
+   * Collect from a peer instead of a follow source.
+   */
+  from?: Label | null;
+  /**
+   * For follow-based collect: the local bookmark name.
+   * For peer collect: the bookmark name on the remote.
+   */
   name: Label;
 };
 
@@ -719,6 +755,7 @@ export type CreateTicket = CreateTicketV1;
 
 export type CreateTicketV1 = {
   actor_id: string;
+  permissions?: Array<PermissionOp>;
   project_name: Label;
 };
 
@@ -857,6 +894,12 @@ export type Encoding = {
     | undefined;
 };
 
+export type EntityHit = {
+  entity_ref: Ref;
+  relevance: Relevance;
+  timestamp: string;
+};
+
 /**
  * A structured error response for HTTP boundaries.
  *
@@ -867,6 +910,12 @@ export type ErrorResponse = {
   code?: string | null;
   detail?: string | null;
   error: string;
+};
+
+export type EventHit = {
+  event_id: string;
+  relevance: Relevance;
+  timestamp: string;
 };
 
 export type Example = {
@@ -968,6 +1017,20 @@ export type ExperiencesResponseV1 = {
   total: number;
 };
 
+export type ExplainLens = ExplainLensV1;
+
+export type ExplainLensV1 = {
+  source: string;
+};
+
+export type ExplainedLensResponse = ExplainedLensResponseV1;
+
+export type ExplainedLensResponseV1 = {
+  display: string;
+  plan: string;
+  source: string;
+};
+
 /**
  * Allows referencing an external resource for extended documentation.
  */
@@ -1064,6 +1127,13 @@ export type FollowFoundResponseV1 = {
   id: string;
   project: Label;
   source: FollowSource;
+};
+
+export type FollowProject = FollowProjectV1;
+
+export type FollowProjectV1 = {
+  name: Label;
+  uri: string;
 };
 
 /**
@@ -1200,6 +1270,20 @@ export type Hint = {
  * How strongly a hint recommends the action.
  */
 export type HintLevel = "suggest" | "inspect" | "follow-up";
+
+export type Hit =
+  | {
+      data: EventHit;
+      kind: "event";
+    }
+  | {
+      data: EntityHit;
+      kind: "entity";
+    }
+  | {
+      data: NameHit;
+      kind: "name";
+    };
 
 export type HostInitializedResponse = HostInitializedResponseV1;
 
@@ -1363,6 +1447,23 @@ export type IntrospectingResponseV1 = {
 };
 
 export type Label = string;
+
+/**
+ * All responses the lens domain can produce.
+ */
+export type LensResponse =
+  | {
+      data: ParsedLensResponse;
+      type: "parsed";
+    }
+  | {
+      data: ExplainedLensResponse;
+      type: "explained";
+    }
+  | {
+      data: QueriedLensResponse;
+      type: "queried";
+    };
 
 export type Level = {
   description: string;
@@ -1556,12 +1657,30 @@ export type ListAgentsV1 = {
   query?: string | null;
 };
 
-export type ListBookmarks = ListBookmarksV1;
+export type ListBookmarks = ListBookmarksV2 | ListBookmarksV1;
 
 /**
  * Bounded index parameters — flattens into any list request.
  */
 export type ListBookmarksV1 = {
+  /**
+   * Maximum number of items to return
+   */
+  limit?: Limit;
+  /**
+   * Number of items to skip before returning results
+   */
+  offset?: Offset;
+};
+
+/**
+ * Bounded index parameters — flattens into any list request.
+ */
+export type ListBookmarksV2 = {
+  /**
+   * List bookmarks from a peer instead of locally.
+   */
+  from?: Label | null;
   /**
    * Maximum number of items to return
    */
@@ -1968,6 +2087,15 @@ export type MergeBookmark = MergeBookmarkV1;
 export type MergeBookmarkV1 = {
   source: Label;
 };
+
+export type NameHit = {
+  kind: NameKind;
+  name: string;
+  relevance: Relevance;
+  timestamp: string;
+};
+
+export type NameKind = "agent" | "texture" | "level" | "kind";
 
 export type Nature = {
   description: string;
@@ -2679,6 +2807,19 @@ export type Parameter =
         | undefined;
     });
 
+export type ParseLens = ParseLensV1;
+
+export type ParseLensV1 = {
+  source: string;
+};
+
+export type ParsedLensResponse = ParsedLensResponseV1;
+
+export type ParsedLensResponseV1 = {
+  display: string;
+  source: string;
+};
+
 /**
  * Describes the operations available on a single path.
  * A Path Item MAY be empty, due to ACL constraints.
@@ -2764,7 +2905,10 @@ export type PeerAddedResponseV1 = {
   created_at: string;
   id: string;
   key: PeerKey;
+  kind: PeerKind;
   name: Label;
+  project?: Label | null;
+  ticket?: Link | null;
 };
 
 /**
@@ -2779,13 +2923,30 @@ export type PeerFoundResponseV1 = {
   created_at: string;
   id: string;
   key: PeerKey;
+  kind: PeerKind;
   name: Label;
+  project?: Label | null;
+  ticket?: Link | null;
 };
 
 /**
  * Hex-encoded 32-byte ed25519 public key
  */
 export type PeerKey = string;
+
+/**
+ * What kind of relationship this peer represents.
+ *
+ * Infered automatically from the ticket URI when the peer is added.
+ *
+ * - `Bookmark` — a bookmark-scoped peer, created by `bookmark follow`.
+ * The ticket targets a specific bookmark; the peer can be used for
+ * collection but not submission.
+ * - `Repository` — a project-scoped peer, created by `peer add` with a
+ * project ticket URI or `peer share`. The ticket targets a project;
+ * the peer supports submission and bookmark listing.
+ */
+export type PeerKind = "bookmark" | "project";
 
 /**
  * A resource on a peer host, reached through that peer's transport and
@@ -2830,6 +2991,45 @@ export type PeersResponse = PeersResponseV1;
 export type PeersResponseV1 = {
   items: Array<PeerFoundResponseV1>;
   total: number;
+};
+
+/**
+ * A versioned permission — the capability a ticket grants its holder.
+ *
+ * Uses `#[serde(untagged)]` so `{}` deserializes to `V0` (empty struct,
+ * implicit read access) and `{"operation": "read"}` deserializes to `V1`.
+ */
+export type Permission = PermissionV1 | PermissionV0;
+
+/**
+ * A capability operation that a ticket holder may perform.
+ *
+ * These map to the bridge operations a remote ticket authorizes:
+ *
+ * - `BookmarkSubmit` — submit a bookmark to the remote (BridgeSubmitBookmark)
+ * - `BookmarkList` — list bookmarks on the remote (BridgeListBookmarks)
+ *
+ * Bookmark collection from a remote uses the existing chronicle diff
+ * protocol (BridgeDiff + BridgeFetchEvents) rather than a dedicated
+ * bridge operation, so no separate permission is needed.
+ *
+ * When a ticket's `permissions` vec is empty (V0, all existing tickets),
+ * all operations are granted — the ticket IS the permission.
+ */
+export type PermissionOp = "bookmark-submit" | "bookmark-list";
+
+/**
+ * V0: implicit read access — the pre-permissions behavior.
+ */
+export type PermissionV0 = {
+  [key: string]: never;
+};
+
+/**
+ * V1: an explicit operation. This is the latest version.
+ */
+export type PermissionV1 = {
+  operation: PermissionOp;
 };
 
 export type Persona = {
@@ -2955,6 +3155,14 @@ export type ProjectCreatedResponseV1 = {
   token: string;
 };
 
+export type ProjectFollowedResponse = ProjectFollowedResponseV1;
+
+export type ProjectFollowedResponseV1 = {
+  peer_id: string;
+  peer_name: Label;
+  project: Label;
+};
+
 export type ProjectFoundResponse = ProjectFoundResponseV1;
 
 export type ProjectFoundResponseV1 = {
@@ -2991,13 +3199,45 @@ export type ProjectResponse =
   | {
       data: ReplayedResponse;
       type: "replayed";
+    }
+  | {
+      data: ProjectSharedResponse;
+      type: "shared";
+    }
+  | {
+      data: ProjectFollowedResponse;
+      type: "followed";
     };
+
+export type ProjectSharedResponse = ProjectSharedResponseV1;
+
+/**
+ * Response to `project share` — contains the issued ticket and URI.
+ */
+export type ProjectSharedResponseV1 = {
+  ticket: Ticket;
+  uri: string;
+};
 
 export type ProjectsResponse = ProjectsResponseV1;
 
 export type ProjectsResponseV1 = {
   items: Array<Project>;
   total: number;
+};
+
+export type QueriedLensResponse = QueriedLensResponseV1;
+
+export type QueriedLensResponseV1 = {
+  hits: Array<Hit>;
+  source: string;
+  total: number;
+};
+
+export type QueryLens = QueryLensV1;
+
+export type QueryLensV1 = {
+  source: string;
 };
 
 export type QueryStyle =
@@ -3293,6 +3533,15 @@ export type ReflectingResponse = ReflectingResponseV1;
 export type ReflectingResponseV1 = {
   context: DreamContext;
 };
+
+export type Relevance =
+  | {
+      score: number;
+      type: "known";
+    }
+  | {
+      type: "unknown";
+    };
 
 export type ReplayedResponse = ReplayedResponseV1;
 
@@ -3893,6 +4142,12 @@ export type ShareBookmarkV1 = {
   name: Label;
 };
 
+export type ShareProject = ShareProjectV1;
+
+export type ShareProjectV1 = {
+  project: Label;
+};
+
 export type SleepingResponse = SleepingResponseV1;
 
 export type SleepingResponseV1 = {
@@ -4060,6 +4315,34 @@ export type StorageSetResponseV1 = {
   key: Label;
 };
 
+export type SubmitBookmark = SubmitBookmarkV2 | SubmitBookmarkV1;
+
+export type SubmitBookmarkV1 = {
+  /**
+   * Local bookmark name to submit.
+   */
+  name: Label;
+  /**
+   * Name of the peer to submit to.
+   */
+  peer: Label;
+};
+
+export type SubmitBookmarkV2 = {
+  /**
+   * Rename the bookmark on the remote.
+   */
+  as_name?: Label | null;
+  /**
+   * Local bookmark name to submit.
+   */
+  name: Label;
+  /**
+   * Name of the peer to submit to.
+   */
+  peer: Label;
+};
+
 export type SwitchBookmark = SwitchBookmarkV1;
 
 export type SwitchBookmarkV1 = {
@@ -4209,6 +4492,11 @@ export type Ticket = {
    */
   link: Link;
   max_uses?: number | null;
+  /**
+   * Capabilities granted by this ticket. Empty vec = implicit read access
+   * (V0 behavior for backward compatibility).
+   */
+  permissions?: Array<Permission>;
   project_id: string;
   project_name: Label;
   revoked_at?: string | null;
@@ -4234,6 +4522,11 @@ export type TicketCreatedResponseV1 = {
    */
   link: Link;
   max_uses?: number | null;
+  /**
+   * Capabilities granted by this ticket. Empty vec = implicit read access
+   * (V0 behavior for backward compatibility).
+   */
+  permissions?: Array<Permission>;
   project_id: string;
   project_name: Label;
   revoked_at?: string | null;
@@ -4259,6 +4552,11 @@ export type TicketFoundResponseV1 = {
    */
   link: Link;
   max_uses?: number | null;
+  /**
+   * Capabilities granted by this ticket. Empty vec = implicit read access
+   * (V0 behavior for backward compatibility).
+   */
+  permissions?: Array<Permission>;
   project_id: string;
   project_name: Label;
   revoked_at?: string | null;
@@ -4302,6 +4600,11 @@ export type TicketValidatedResponseV1 = {
    */
   link: Link;
   max_uses?: number | null;
+  /**
+   * Capabilities granted by this ticket. Empty vec = implicit read access
+   * (V0 behavior for backward compatibility).
+   */
+  permissions?: Array<Permission>;
   project_id: string;
   project_name: Label;
   revoked_at?: string | null;
@@ -4361,6 +4664,20 @@ export type UpdateAgentV1 = {
   name: Label;
   persona: Label;
   prompt: string;
+};
+
+export type UpdateExperienceDescription = UpdateExperienceDescriptionV1;
+
+export type UpdateExperienceDescriptionV1 = {
+  description: string;
+  id: string;
+};
+
+export type UpdateExperienceSensation = UpdateExperienceSensationV1;
+
+export type UpdateExperienceSensationV1 = {
+  id: string;
+  sensation: Label;
 };
 
 export type UploadStorage = UploadStorageV1;
@@ -4505,7 +4822,7 @@ export type CreateActorResponse =
 export type GetActorData = {
   body?: never;
   path: {
-    id: string;
+    id: ResourceKey;
   };
   query?: never;
   url: "/actors/{id}";
@@ -4611,7 +4928,7 @@ export type RemoveAgentResponse =
 export type GetAgentData = {
   body?: never;
   path: {
-    name: Label;
+    name: ResourceKey;
   };
   query?: never;
   url: "/agents/{name}";
@@ -4731,14 +5048,14 @@ export type CreateBookmarkResponses = {
 export type CreateBookmarkResponse =
   CreateBookmarkResponses[keyof CreateBookmarkResponses];
 
-export type SwitchBookmarkData = {
-  body: SwitchBookmark;
+export type CollectBookmarkData = {
+  body: CollectBookmark;
   path?: never;
   query?: never;
-  url: "/bookmarks/switch";
+  url: "/bookmarks/collect";
 };
 
-export type SwitchBookmarkErrors = {
+export type CollectBookmarkErrors = {
   /**
    * Failed to parse the request body as JSON
    */
@@ -4757,15 +5074,70 @@ export type SwitchBookmarkErrors = {
   default: ErrorResponse;
 };
 
-export type SwitchBookmarkError =
-  SwitchBookmarkErrors[keyof SwitchBookmarkErrors];
+export type CollectBookmarkError =
+  CollectBookmarkErrors[keyof CollectBookmarkErrors];
 
-export type SwitchBookmarkResponses = {
-  200: BookmarkSwitchedResponse;
+export type CollectBookmarkResponses = {
+  /**
+   * The outcome of a successful `bookmark collect` — how many events were
+   * received and the new checkpoint after applying them.
+   *
+   * When collecting from a follow, `follow_id` is set. When collecting
+   * directly from a remote (via `--remote`), `follow_id` is `None`.
+   */
+  200: BookmarkCollectResult;
 };
 
-export type SwitchBookmarkResponse =
-  SwitchBookmarkResponses[keyof SwitchBookmarkResponses];
+export type CollectBookmarkResponse =
+  CollectBookmarkResponses[keyof CollectBookmarkResponses];
+
+export type FollowBookmarkData = {
+  body: FollowBookmark;
+  path?: never;
+  query?: never;
+  url: "/bookmarks/follow";
+};
+
+export type FollowBookmarkErrors = {
+  /**
+   * Failed to parse the request body as JSON
+   */
+  400: string;
+  /**
+   * Expected request with `Content-Type: application/json`
+   */
+  415: string;
+  /**
+   * Failed to deserialize the JSON body into the target type
+   */
+  422: string;
+  /**
+   * Error response
+   */
+  default: ErrorResponse;
+};
+
+export type FollowBookmarkError =
+  FollowBookmarkErrors[keyof FollowBookmarkErrors];
+
+export type FollowBookmarkResponses = {
+  /**
+   * A rich join between a local bookmark and a source it's tracking. Follows
+   * are created by `bookmark follow`, advanced by `bookmark collect`, and
+   * removed by `bookmark unfollow`. Their lifecycle events live on
+   * `BookmarkEvents` because follows are bookmark-native — they don't
+   * make sense outside a bookmark context.
+   *
+   * `source` is a typed modality (`FollowSource::Local(Ref)` for same-host
+   * sources, `FollowSource::Peer(PeerLink)` for cross-host sources). The
+   * ticket (when authorization is needed) lives inside the
+   * `PeerLink.link` for the Peer variant.
+   */
+  200: Follow;
+};
+
+export type FollowBookmarkResponse =
+  FollowBookmarkResponses[keyof FollowBookmarkResponses];
 
 export type MergeBookmarkData = {
   body: MergeBookmark;
@@ -4843,14 +5215,14 @@ export type ShareBookmarkResponses = {
 export type ShareBookmarkResponse =
   ShareBookmarkResponses[keyof ShareBookmarkResponses];
 
-export type FollowBookmarkData = {
-  body: FollowBookmark;
+export type SubmitBookmarkData = {
+  body: SubmitBookmark;
   path?: never;
   query?: never;
-  url: "/bookmarks/follow";
+  url: "/bookmarks/submit";
 };
 
-export type FollowBookmarkErrors = {
+export type SubmitBookmarkErrors = {
   /**
    * Failed to parse the request body as JSON
    */
@@ -4869,36 +5241,27 @@ export type FollowBookmarkErrors = {
   default: ErrorResponse;
 };
 
-export type FollowBookmarkError =
-  FollowBookmarkErrors[keyof FollowBookmarkErrors];
+export type SubmitBookmarkError =
+  SubmitBookmarkErrors[keyof SubmitBookmarkErrors];
 
-export type FollowBookmarkResponses = {
+export type SubmitBookmarkResponses = {
   /**
-   * A rich join between a local bookmark and a source it's tracking. Follows
-   * are created by `bookmark follow`, advanced by `bookmark collect`, and
-   * removed by `bookmark unfollow`. Their lifecycle events live on
-   * `BookmarkEvents` because follows are bookmark-native — they don't
-   * make sense outside a bookmark context.
-   *
-   * `source` is a typed modality (`FollowSource::Local(Ref)` for same-host
-   * sources, `FollowSource::Peer(PeerLink)` for cross-host sources). The
-   * ticket (when authorization is needed) lives inside the
-   * `PeerLink.link` for the Peer variant.
+   * The outcome of a successful `bookmark submit`.
    */
-  200: Follow;
+  200: BookmarkSubmitResult;
 };
 
-export type FollowBookmarkResponse =
-  FollowBookmarkResponses[keyof FollowBookmarkResponses];
+export type SubmitBookmarkResponse =
+  SubmitBookmarkResponses[keyof SubmitBookmarkResponses];
 
-export type CollectBookmarkData = {
-  body: CollectBookmark;
+export type SwitchBookmarkData = {
+  body: SwitchBookmark;
   path?: never;
   query?: never;
-  url: "/bookmarks/collect";
+  url: "/bookmarks/switch";
 };
 
-export type CollectBookmarkErrors = {
+export type SwitchBookmarkErrors = {
   /**
    * Failed to parse the request body as JSON
    */
@@ -4917,19 +5280,15 @@ export type CollectBookmarkErrors = {
   default: ErrorResponse;
 };
 
-export type CollectBookmarkError =
-  CollectBookmarkErrors[keyof CollectBookmarkErrors];
+export type SwitchBookmarkError =
+  SwitchBookmarkErrors[keyof SwitchBookmarkErrors];
 
-export type CollectBookmarkResponses = {
-  /**
-   * The outcome of a successful `bookmark collect` — how many events were
-   * received and the new checkpoint after applying them.
-   */
-  200: BookmarkCollectResult;
+export type SwitchBookmarkResponses = {
+  200: BookmarkSwitchedResponse;
 };
 
-export type CollectBookmarkResponse =
-  CollectBookmarkResponses[keyof CollectBookmarkResponses];
+export type SwitchBookmarkResponse =
+  SwitchBookmarkResponses[keyof SwitchBookmarkResponses];
 
 export type UnfollowBookmarkData = {
   body: UnfollowBookmark;
@@ -5029,7 +5388,7 @@ export type AddCognitionResponse =
 export type GetCognitionData = {
   body?: never;
   path: {
-    id: string;
+    id: ResourceKey;
   };
   query?: never;
   url: "/cognitions/{id}";
@@ -5113,7 +5472,9 @@ export type CreateConnectionResponse =
 
 export type RemoveConnectionData = {
   body?: never;
-  path?: never;
+  path: {
+    id: ResourceKey;
+  };
   query?: never;
   url: "/connections/{id}";
 };
@@ -5138,7 +5499,7 @@ export type RemoveConnectionResponse =
 export type GetConnectionData = {
   body?: never;
   path: {
-    id: string;
+    id: ResourceKey;
   };
   query?: never;
   url: "/connections/{id}";
@@ -5243,37 +5604,6 @@ export type RecedeAgentResponses = {
 export type RecedeAgentResponse =
   RecedeAgentResponses[keyof RecedeAgentResponses];
 
-export type WakeAgentData = {
-  body?: never;
-  path: {
-    agent: Label;
-  };
-  query?: {
-    cognition_size?: number;
-    dream_depth?: number;
-    experience_size?: number;
-    recent_window?: number;
-    recollection_level?: Label;
-    recollection_size?: number;
-  };
-  url: "/continuity/{agent}/wake";
-};
-
-export type WakeAgentErrors = {
-  /**
-   * Error response
-   */
-  default: ErrorResponse;
-};
-
-export type WakeAgentError = WakeAgentErrors[keyof WakeAgentErrors];
-
-export type WakeAgentResponses = {
-  200: WakingResponse;
-};
-
-export type WakeAgentResponse = WakeAgentResponses[keyof WakeAgentResponses];
-
 export type DreamAgentData = {
   body?: never;
   path: {
@@ -5304,6 +5634,39 @@ export type DreamAgentResponses = {
 };
 
 export type DreamAgentResponse = DreamAgentResponses[keyof DreamAgentResponses];
+
+export type GuidebookAgentData = {
+  body?: never;
+  path: {
+    agent: Label;
+  };
+  query?: {
+    cognition_size?: number;
+    dream_depth?: number;
+    experience_size?: number;
+    recent_window?: number;
+    recollection_level?: Label;
+    recollection_size?: number;
+  };
+  url: "/continuity/{agent}/guidebook";
+};
+
+export type GuidebookAgentErrors = {
+  /**
+   * Error response
+   */
+  default: ErrorResponse;
+};
+
+export type GuidebookAgentError =
+  GuidebookAgentErrors[keyof GuidebookAgentErrors];
+
+export type GuidebookAgentResponses = {
+  200: GuidebookResponse;
+};
+
+export type GuidebookAgentResponse =
+  GuidebookAgentResponses[keyof GuidebookAgentResponses];
 
 export type IntrospectAgentData = {
   body?: never;
@@ -5370,7 +5733,7 @@ export type ReflectAgentResponses = {
 export type ReflectAgentResponse =
   ReflectAgentResponses[keyof ReflectAgentResponses];
 
-export type SenseAgentData = {
+export type SenseContentData = {
   body: SenseContent;
   path: {
     agent: Label;
@@ -5379,7 +5742,7 @@ export type SenseAgentData = {
   url: "/continuity/{agent}/sense";
 };
 
-export type SenseAgentErrors = {
+export type SenseContentErrors = {
   /**
    * Failed to parse the request body as JSON
    */
@@ -5398,13 +5761,14 @@ export type SenseAgentErrors = {
   default: ErrorResponse;
 };
 
-export type SenseAgentError = SenseAgentErrors[keyof SenseAgentErrors];
+export type SenseContentError = SenseContentErrors[keyof SenseContentErrors];
 
-export type SenseAgentResponses = {
+export type SenseContentResponses = {
   200: SleepingResponse;
 };
 
-export type SenseAgentResponse = SenseAgentResponses[keyof SenseAgentResponses];
+export type SenseContentResponse =
+  SenseContentResponses[keyof SenseContentResponses];
 
 export type SleepAgentData = {
   body?: never;
@@ -5437,7 +5801,7 @@ export type SleepAgentResponses = {
 
 export type SleepAgentResponse = SleepAgentResponses[keyof SleepAgentResponses];
 
-export type GuidebookAgentData = {
+export type WakeAgentData = {
   body?: never;
   path: {
     agent: Label;
@@ -5450,25 +5814,23 @@ export type GuidebookAgentData = {
     recollection_level?: Label;
     recollection_size?: number;
   };
-  url: "/continuity/{agent}/guidebook";
+  url: "/continuity/{agent}/wake";
 };
 
-export type GuidebookAgentErrors = {
+export type WakeAgentErrors = {
   /**
    * Error response
    */
   default: ErrorResponse;
 };
 
-export type GuidebookAgentError =
-  GuidebookAgentErrors[keyof GuidebookAgentErrors];
+export type WakeAgentError = WakeAgentErrors[keyof WakeAgentErrors];
 
-export type GuidebookAgentResponses = {
-  200: GuidebookResponse;
+export type WakeAgentResponses = {
+  200: WakingResponse;
 };
 
-export type GuidebookAgentResponse =
-  GuidebookAgentResponses[keyof GuidebookAgentResponses];
+export type WakeAgentResponse = WakeAgentResponses[keyof WakeAgentResponses];
 
 export type ListExperiencesData = {
   body?: never;
@@ -5533,7 +5895,7 @@ export type CreateExperienceResponse =
 export type GetExperienceData = {
   body?: never;
   path: {
-    id: string;
+    id: ResourceKey;
   };
   query?: never;
   url: "/experiences/{id}";
@@ -5554,6 +5916,82 @@ export type GetExperienceResponses = {
 
 export type GetExperienceResponse =
   GetExperienceResponses[keyof GetExperienceResponses];
+
+export type UpdateExperienceDescriptionData = {
+  body: UpdateExperienceDescription;
+  path: {
+    id: string;
+  };
+  query?: never;
+  url: "/experiences/{id}/description";
+};
+
+export type UpdateExperienceDescriptionErrors = {
+  /**
+   * Failed to parse the request body as JSON
+   */
+  400: string;
+  /**
+   * Expected request with `Content-Type: application/json`
+   */
+  415: string;
+  /**
+   * Failed to deserialize the JSON body into the target type
+   */
+  422: string;
+  /**
+   * Error response
+   */
+  default: ErrorResponse;
+};
+
+export type UpdateExperienceDescriptionError =
+  UpdateExperienceDescriptionErrors[keyof UpdateExperienceDescriptionErrors];
+
+export type UpdateExperienceDescriptionResponses = {
+  200: ExperienceUpdatedResponse;
+};
+
+export type UpdateExperienceDescriptionResponse =
+  UpdateExperienceDescriptionResponses[keyof UpdateExperienceDescriptionResponses];
+
+export type UpdateExperienceSensationData = {
+  body: UpdateExperienceSensation;
+  path: {
+    id: string;
+  };
+  query?: never;
+  url: "/experiences/{id}/sensation";
+};
+
+export type UpdateExperienceSensationErrors = {
+  /**
+   * Failed to parse the request body as JSON
+   */
+  400: string;
+  /**
+   * Expected request with `Content-Type: application/json`
+   */
+  415: string;
+  /**
+   * Failed to deserialize the JSON body into the target type
+   */
+  422: string;
+  /**
+   * Error response
+   */
+  default: ErrorResponse;
+};
+
+export type UpdateExperienceSensationError =
+  UpdateExperienceSensationErrors[keyof UpdateExperienceSensationErrors];
+
+export type UpdateExperienceSensationResponses = {
+  200: ExperienceUpdatedResponse;
+};
+
+export type UpdateExperienceSensationResponse =
+  UpdateExperienceSensationResponses[keyof UpdateExperienceSensationResponses];
 
 export type ListFollowsData = {
   body?: never;
@@ -5581,7 +6019,7 @@ export type ListFollowsResponse =
 export type GetFollowData = {
   body?: never;
   path: {
-    id: string;
+    id: ResourceKey;
   };
   query?: never;
   url: "/follows/{id}";
@@ -5652,7 +6090,7 @@ export type RemoveLevelResponse =
 export type GetLevelData = {
   body?: never;
   path: {
-    name: Label;
+    name: ResourceKey;
   };
   query?: never;
   url: "/levels/{name}";
@@ -5769,7 +6207,7 @@ export type AddMemoryResponse = AddMemoryResponses[keyof AddMemoryResponses];
 export type GetMemoryData = {
   body?: never;
   path: {
-    id: string;
+    id: ResourceKey;
   };
   query?: never;
   url: "/memories/{id}";
@@ -5841,7 +6279,7 @@ export type RemoveNatureResponse =
 export type GetNatureData = {
   body?: never;
   path: {
-    name: Label;
+    name: ResourceKey;
   };
   query?: never;
   url: "/natures/{name}";
@@ -5956,7 +6394,9 @@ export type AddPeerResponse = AddPeerResponses[keyof AddPeerResponses];
 
 export type RemovePeerData = {
   body?: never;
-  path?: never;
+  path: {
+    id: ResourceKey;
+  };
   query?: never;
   url: "/peers/{id}";
 };
@@ -5979,7 +6419,7 @@ export type RemovePeerResponse = RemovePeerResponses[keyof RemovePeerResponses];
 export type GetPeerData = {
   body?: never;
   path: {
-    id: string;
+    id: ResourceKey;
   };
   query?: never;
   url: "/peers/{id}";
@@ -6048,30 +6488,29 @@ export type RemovePersonaResponses = {
 export type RemovePersonaResponse =
   RemovePersonaResponses[keyof RemovePersonaResponses];
 
-export type ShowPersonaData = {
+export type GetPersonaData = {
   body?: never;
   path: {
-    name: Label;
+    name: ResourceKey;
   };
   query?: never;
   url: "/personas/{name}";
 };
 
-export type ShowPersonaErrors = {
+export type GetPersonaErrors = {
   /**
    * Error response
    */
   default: ErrorResponse;
 };
 
-export type ShowPersonaError = ShowPersonaErrors[keyof ShowPersonaErrors];
+export type GetPersonaError = GetPersonaErrors[keyof GetPersonaErrors];
 
-export type ShowPersonaResponses = {
+export type GetPersonaResponses = {
   200: PersonaDetailsResponse;
 };
 
-export type ShowPersonaResponse =
-  ShowPersonaResponses[keyof ShowPersonaResponses];
+export type GetPersonaResponse = GetPersonaResponses[keyof GetPersonaResponses];
 
 export type SetPersonaData = {
   body: SetPersona;
@@ -6109,28 +6548,28 @@ export type SetPersonaResponses = {
 
 export type SetPersonaResponse = SetPersonaResponses[keyof SetPersonaResponses];
 
-export type ListPressureData = {
+export type ListPressuresData = {
   body?: never;
   path?: never;
   query?: never;
   url: "/pressures";
 };
 
-export type ListPressureErrors = {
+export type ListPressuresErrors = {
   /**
    * Error response
    */
   default: ErrorResponse;
 };
 
-export type ListPressureError = ListPressureErrors[keyof ListPressureErrors];
+export type ListPressuresError = ListPressuresErrors[keyof ListPressuresErrors];
 
-export type ListPressureResponses = {
+export type ListPressuresResponses = {
   200: AllReadingsResponse;
 };
 
-export type ListPressureResponse =
-  ListPressureResponses[keyof ListPressureResponses];
+export type ListPressuresResponse =
+  ListPressuresResponses[keyof ListPressuresResponses];
 
 export type GetPressureData = {
   body?: never;
@@ -6215,10 +6654,80 @@ export type CreateProjectResponses = {
 export type CreateProjectResponse =
   CreateProjectResponses[keyof CreateProjectResponses];
 
+export type FollowProjectData = {
+  body: FollowProject;
+  path?: never;
+  query?: never;
+  url: "/projects/follow";
+};
+
+export type FollowProjectErrors = {
+  /**
+   * Failed to parse the request body as JSON
+   */
+  400: string;
+  /**
+   * Expected request with `Content-Type: application/json`
+   */
+  415: string;
+  /**
+   * Failed to deserialize the JSON body into the target type
+   */
+  422: string;
+  /**
+   * Error response
+   */
+  default: ErrorResponse;
+};
+
+export type FollowProjectError = FollowProjectErrors[keyof FollowProjectErrors];
+
+export type FollowProjectResponses = {
+  200: ProjectFollowedResponse;
+};
+
+export type FollowProjectResponse =
+  FollowProjectResponses[keyof FollowProjectResponses];
+
+export type ShareProjectData = {
+  body: ShareProject;
+  path?: never;
+  query?: never;
+  url: "/projects/share";
+};
+
+export type ShareProjectErrors = {
+  /**
+   * Failed to parse the request body as JSON
+   */
+  400: string;
+  /**
+   * Expected request with `Content-Type: application/json`
+   */
+  415: string;
+  /**
+   * Failed to deserialize the JSON body into the target type
+   */
+  422: string;
+  /**
+   * Error response
+   */
+  default: ErrorResponse;
+};
+
+export type ShareProjectError = ShareProjectErrors[keyof ShareProjectErrors];
+
+export type ShareProjectResponses = {
+  200: ProjectSharedResponse;
+};
+
+export type ShareProjectResponse =
+  ShareProjectResponses[keyof ShareProjectResponses];
+
 export type GetProjectData = {
   body?: never;
   path: {
-    name: Label;
+    name: ResourceKey;
   };
   query?: never;
   url: "/projects/{name}";
@@ -6239,49 +6748,28 @@ export type GetProjectResponses = {
 
 export type GetProjectResponse = GetProjectResponses[keyof GetProjectResponses];
 
-export type SearchData = {
+export type SearchQueryData = {
   body?: never;
   path?: never;
   query?: never;
   url: "/search";
 };
 
-export type SearchErrors = {
+export type SearchQueryErrors = {
   /**
    * Error response
    */
   default: ErrorResponse;
 };
 
-export type SearchError = SearchErrors[keyof SearchErrors];
+export type SearchQueryError = SearchQueryErrors[keyof SearchQueryErrors];
 
-export type SearchResponses = {
+export type SearchQueryResponses = {
   200: SearchResponse;
 };
 
-export type SearchResponse2 = SearchResponses[keyof SearchResponses];
-
-export type SeedCoreData = {
-  body?: never;
-  path?: never;
-  query?: never;
-  url: "/seed/core";
-};
-
-export type SeedCoreErrors = {
-  /**
-   * Error response
-   */
-  default: ErrorResponse;
-};
-
-export type SeedCoreError = SeedCoreErrors[keyof SeedCoreErrors];
-
-export type SeedCoreResponses = {
-  200: SeedResponse;
-};
-
-export type SeedCoreResponse = SeedCoreResponses[keyof SeedCoreResponses];
+export type SearchQueryResponse =
+  SearchQueryResponses[keyof SearchQueryResponses];
 
 export type SeedAgentsData = {
   body?: never;
@@ -6304,6 +6792,28 @@ export type SeedAgentsResponses = {
 };
 
 export type SeedAgentsResponse = SeedAgentsResponses[keyof SeedAgentsResponses];
+
+export type SeedCoreData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/seed/core";
+};
+
+export type SeedCoreErrors = {
+  /**
+   * Error response
+   */
+  default: ErrorResponse;
+};
+
+export type SeedCoreError = SeedCoreErrors[keyof SeedCoreErrors];
+
+export type SeedCoreResponses = {
+  200: SeedResponse;
+};
+
+export type SeedCoreResponse = SeedCoreResponses[keyof SeedCoreResponses];
 
 export type ListSensationsData = {
   body?: never;
@@ -6355,30 +6865,30 @@ export type RemoveSensationResponses = {
 export type RemoveSensationResponse =
   RemoveSensationResponses[keyof RemoveSensationResponses];
 
-export type ShowSensationData = {
+export type GetSensationData = {
   body?: never;
   path: {
-    name: Label;
+    name: ResourceKey;
   };
   query?: never;
   url: "/sensations/{name}";
 };
 
-export type ShowSensationErrors = {
+export type GetSensationErrors = {
   /**
    * Error response
    */
   default: ErrorResponse;
 };
 
-export type ShowSensationError = ShowSensationErrors[keyof ShowSensationErrors];
+export type GetSensationError = GetSensationErrors[keyof GetSensationErrors];
 
-export type ShowSensationResponses = {
+export type GetSensationResponses = {
   200: SensationDetailsResponse;
 };
 
-export type ShowSensationResponse =
-  ShowSensationResponses[keyof ShowSensationResponses];
+export type GetSensationResponse =
+  GetSensationResponses[keyof GetSensationResponses];
 
 export type SetSensationData = {
   body: SetSensation;
@@ -6417,36 +6927,37 @@ export type SetSensationResponses = {
 export type SetSensationResponse =
   SetSensationResponses[keyof SetSensationResponses];
 
-export type ListBlobsData = {
+export type ListStorageData = {
   body?: never;
   path?: never;
   query?: never;
   url: "/storage";
 };
 
-export type ListBlobsErrors = {
+export type ListStorageErrors = {
   /**
    * Error response
    */
   default: ErrorResponse;
 };
 
-export type ListBlobsError = ListBlobsErrors[keyof ListBlobsErrors];
+export type ListStorageError = ListStorageErrors[keyof ListStorageErrors];
 
-export type ListBlobsResponses = {
+export type ListStorageResponses = {
   200: StorageEntriesResponse;
 };
 
-export type ListBlobsResponse = ListBlobsResponses[keyof ListBlobsResponses];
+export type ListStorageResponse =
+  ListStorageResponses[keyof ListStorageResponses];
 
-export type UploadBlobData = {
+export type UploadStorageData = {
   body: UploadStorage;
   path?: never;
   query?: never;
   url: "/storage";
 };
 
-export type UploadBlobErrors = {
+export type UploadStorageErrors = {
   /**
    * Failed to parse the request body as JSON
    */
@@ -6465,15 +6976,16 @@ export type UploadBlobErrors = {
   default: ErrorResponse;
 };
 
-export type UploadBlobError = UploadBlobErrors[keyof UploadBlobErrors];
+export type UploadStorageError = UploadStorageErrors[keyof UploadStorageErrors];
 
-export type UploadBlobResponses = {
+export type UploadStorageResponses = {
   201: StorageSetResponse;
 };
 
-export type UploadBlobResponse = UploadBlobResponses[keyof UploadBlobResponses];
+export type UploadStorageResponse =
+  UploadStorageResponses[keyof UploadStorageResponses];
 
-export type RemoveBlobData = {
+export type RemoveStorageData = {
   body?: never;
   path: {
     ref_key: Label;
@@ -6482,44 +6994,45 @@ export type RemoveBlobData = {
   url: "/storage/{ref_key}";
 };
 
-export type RemoveBlobErrors = {
+export type RemoveStorageErrors = {
   /**
    * Error response
    */
   default: ErrorResponse;
 };
 
-export type RemoveBlobError = RemoveBlobErrors[keyof RemoveBlobErrors];
+export type RemoveStorageError = RemoveStorageErrors[keyof RemoveStorageErrors];
 
-export type RemoveBlobResponses = {
+export type RemoveStorageResponses = {
   200: StorageRemovedResponse;
 };
 
-export type RemoveBlobResponse = RemoveBlobResponses[keyof RemoveBlobResponses];
+export type RemoveStorageResponse =
+  RemoveStorageResponses[keyof RemoveStorageResponses];
 
-export type ShowBlobData = {
+export type GetStorageData = {
   body?: never;
   path: {
-    ref_key: Label;
+    ref_key: ResourceKey;
   };
   query?: never;
   url: "/storage/{ref_key}";
 };
 
-export type ShowBlobErrors = {
+export type GetStorageErrors = {
   /**
    * Error response
    */
   default: ErrorResponse;
 };
 
-export type ShowBlobError = ShowBlobErrors[keyof ShowBlobErrors];
+export type GetStorageError = GetStorageErrors[keyof GetStorageErrors];
 
-export type ShowBlobResponses = {
+export type GetStorageResponses = {
   200: StorageDetailsResponse;
 };
 
-export type ShowBlobResponse = ShowBlobResponses[keyof ShowBlobResponses];
+export type GetStorageResponse = GetStorageResponses[keyof GetStorageResponses];
 
 export type InitHostData = {
   body: InitHost;
@@ -6555,14 +7068,14 @@ export type InitHostResponses = {
 
 export type InitHostResponse = InitHostResponses[keyof InitHostResponses];
 
-export type DiffSlicesData = {
-  body: DiffSlice;
+export type ExplainLensData = {
+  body: ExplainLens;
   path?: never;
   query?: never;
-  url: "/slices/diff";
+  url: "/lens/explain";
 };
 
-export type DiffSlicesErrors = {
+export type ExplainLensErrors = {
   /**
    * Failed to parse the request body as JSON
    */
@@ -6581,13 +7094,91 @@ export type DiffSlicesErrors = {
   default: ErrorResponse;
 };
 
-export type DiffSlicesError = DiffSlicesErrors[keyof DiffSlicesErrors];
+export type ExplainLensError = ExplainLensErrors[keyof ExplainLensErrors];
 
-export type DiffSlicesResponses = {
-  200: SliceResponse;
+export type ExplainLensResponses = {
+  /**
+   * All responses the lens domain can produce.
+   */
+  200: LensResponse;
 };
 
-export type DiffSlicesResponse = DiffSlicesResponses[keyof DiffSlicesResponses];
+export type ExplainLensResponse =
+  ExplainLensResponses[keyof ExplainLensResponses];
+
+export type ParseLensData = {
+  body: ParseLens;
+  path?: never;
+  query?: never;
+  url: "/lens/parse";
+};
+
+export type ParseLensErrors = {
+  /**
+   * Failed to parse the request body as JSON
+   */
+  400: string;
+  /**
+   * Expected request with `Content-Type: application/json`
+   */
+  415: string;
+  /**
+   * Failed to deserialize the JSON body into the target type
+   */
+  422: string;
+  /**
+   * Error response
+   */
+  default: ErrorResponse;
+};
+
+export type ParseLensError = ParseLensErrors[keyof ParseLensErrors];
+
+export type ParseLensResponses = {
+  /**
+   * All responses the lens domain can produce.
+   */
+  200: LensResponse;
+};
+
+export type ParseLensResponse = ParseLensResponses[keyof ParseLensResponses];
+
+export type QueryLensData = {
+  body: QueryLens;
+  path?: never;
+  query?: never;
+  url: "/lens/query";
+};
+
+export type QueryLensErrors = {
+  /**
+   * Failed to parse the request body as JSON
+   */
+  400: string;
+  /**
+   * Expected request with `Content-Type: application/json`
+   */
+  415: string;
+  /**
+   * Failed to deserialize the JSON body into the target type
+   */
+  422: string;
+  /**
+   * Error response
+   */
+  default: ErrorResponse;
+};
+
+export type QueryLensError = QueryLensErrors[keyof QueryLensErrors];
+
+export type QueryLensResponses = {
+  /**
+   * All responses the lens domain can produce.
+   */
+  200: LensResponse;
+};
+
+export type QueryLensResponse = QueryLensResponses[keyof QueryLensResponses];
 
 export type ListSlicesData = {
   body?: never;
@@ -6649,9 +7240,45 @@ export type CreateSliceResponses = {
 export type CreateSliceResponse =
   CreateSliceResponses[keyof CreateSliceResponses];
 
+export type DiffSliceData = {
+  body: DiffSlice;
+  path?: never;
+  query?: never;
+  url: "/slices/diff";
+};
+
+export type DiffSliceErrors = {
+  /**
+   * Failed to parse the request body as JSON
+   */
+  400: string;
+  /**
+   * Expected request with `Content-Type: application/json`
+   */
+  415: string;
+  /**
+   * Failed to deserialize the JSON body into the target type
+   */
+  422: string;
+  /**
+   * Error response
+   */
+  default: ErrorResponse;
+};
+
+export type DiffSliceError = DiffSliceErrors[keyof DiffSliceErrors];
+
+export type DiffSliceResponses = {
+  200: SliceResponse;
+};
+
+export type DiffSliceResponse = DiffSliceResponses[keyof DiffSliceResponses];
+
 export type DeleteSliceData = {
   body?: never;
-  path?: never;
+  path: {
+    name: Label;
+  };
   query?: never;
   url: "/slices/{name}";
 };
@@ -6730,29 +7357,29 @@ export type CreateTenantResponses = {
 export type CreateTenantResponse =
   CreateTenantResponses[keyof CreateTenantResponses];
 
-export type ShowTenantData = {
+export type GetTenantData = {
   body?: never;
   path: {
-    id: string;
+    id: ResourceKey;
   };
   query?: never;
   url: "/tenants/{id}";
 };
 
-export type ShowTenantErrors = {
+export type GetTenantErrors = {
   /**
    * Error response
    */
   default: ErrorResponse;
 };
 
-export type ShowTenantError = ShowTenantErrors[keyof ShowTenantErrors];
+export type GetTenantError = GetTenantErrors[keyof GetTenantErrors];
 
-export type ShowTenantResponses = {
+export type GetTenantResponses = {
   200: TenantFoundResponse;
 };
 
-export type ShowTenantResponse = ShowTenantResponses[keyof ShowTenantResponses];
+export type GetTenantResponse = GetTenantResponses[keyof GetTenantResponses];
 
 export type ListTexturesData = {
   body?: never;
@@ -6802,30 +7429,29 @@ export type RemoveTextureResponses = {
 export type RemoveTextureResponse =
   RemoveTextureResponses[keyof RemoveTextureResponses];
 
-export type ShowTextureData = {
+export type GetTextureData = {
   body?: never;
   path: {
-    name: Label;
+    name: ResourceKey;
   };
   query?: never;
   url: "/textures/{name}";
 };
 
-export type ShowTextureErrors = {
+export type GetTextureErrors = {
   /**
    * Error response
    */
   default: ErrorResponse;
 };
 
-export type ShowTextureError = ShowTextureErrors[keyof ShowTextureErrors];
+export type GetTextureError = GetTextureErrors[keyof GetTextureErrors];
 
-export type ShowTextureResponses = {
+export type GetTextureResponses = {
   200: TextureDetailsResponse;
 };
 
-export type ShowTextureResponse =
-  ShowTextureResponses[keyof ShowTextureResponses];
+export type GetTextureResponse = GetTextureResponses[keyof GetTextureResponses];
 
 export type SetTextureData = {
   body: SetTexture;
@@ -6915,35 +7541,12 @@ export type CreateTicketErrors = {
 export type CreateTicketError = CreateTicketErrors[keyof CreateTicketErrors];
 
 export type CreateTicketResponses = {
+  200: TicketResponse;
   201: TicketCreatedResponse;
 };
 
 export type CreateTicketResponse =
   CreateTicketResponses[keyof CreateTicketResponses];
-
-export type ShowTicketData = {
-  body?: never;
-  path: {
-    id: string;
-  };
-  query?: never;
-  url: "/tickets/{id}";
-};
-
-export type ShowTicketErrors = {
-  /**
-   * Error response
-   */
-  default: ErrorResponse;
-};
-
-export type ShowTicketError = ShowTicketErrors[keyof ShowTicketErrors];
-
-export type ShowTicketResponses = {
-  200: TicketFoundResponse;
-};
-
-export type ShowTicketResponse = ShowTicketResponses[keyof ShowTicketResponses];
 
 export type ValidateTicketData = {
   body: ValidateTicket;
@@ -6981,31 +7584,35 @@ export type ValidateTicketResponses = {
 export type ValidateTicketResponse =
   ValidateTicketResponses[keyof ValidateTicketResponses];
 
-export type TrailOfData = {
+export type GetTicketData = {
   body?: never;
-  path?: never;
+  path: {
+    id: ResourceKey;
+  };
   query?: never;
-  url: "/trail/of/{ref}";
+  url: "/tickets/{id}";
 };
 
-export type TrailOfErrors = {
+export type GetTicketErrors = {
   /**
    * Error response
    */
   default: ErrorResponse;
 };
 
-export type TrailOfError = TrailOfErrors[keyof TrailOfErrors];
+export type GetTicketError = GetTicketErrors[keyof GetTicketErrors];
 
-export type TrailOfResponses = {
-  200: TrailResponse;
+export type GetTicketResponses = {
+  200: TicketFoundResponse;
 };
 
-export type TrailOfResponse = TrailOfResponses[keyof TrailOfResponses];
+export type GetTicketResponse = GetTicketResponses[keyof GetTicketResponses];
 
 export type TrailFromData = {
   body?: never;
-  path?: never;
+  path: {
+    event_id: string;
+  };
   query?: never;
   url: "/trail/from/{event_id}";
 };
@@ -7024,6 +7631,30 @@ export type TrailFromResponses = {
 };
 
 export type TrailFromResponse = TrailFromResponses[keyof TrailFromResponses];
+
+export type TrailOfData = {
+  body?: never;
+  path: {
+    ref: RefToken;
+  };
+  query?: never;
+  url: "/trail/of/{ref}";
+};
+
+export type TrailOfErrors = {
+  /**
+   * Error response
+   */
+  default: ErrorResponse;
+};
+
+export type TrailOfError = TrailOfErrors[keyof TrailOfErrors];
+
+export type TrailOfResponses = {
+  200: TrailResponse;
+};
+
+export type TrailOfResponse = TrailOfResponses[keyof TrailOfResponses];
 
 export type ListUrgesData = {
   body?: never;
@@ -7071,29 +7702,29 @@ export type RemoveUrgeResponses = {
 
 export type RemoveUrgeResponse = RemoveUrgeResponses[keyof RemoveUrgeResponses];
 
-export type ShowUrgeData = {
+export type GetUrgeData = {
   body?: never;
   path: {
-    name: Label;
+    name: ResourceKey;
   };
   query?: never;
   url: "/urges/{name}";
 };
 
-export type ShowUrgeErrors = {
+export type GetUrgeErrors = {
   /**
    * Error response
    */
   default: ErrorResponse;
 };
 
-export type ShowUrgeError = ShowUrgeErrors[keyof ShowUrgeErrors];
+export type GetUrgeError = GetUrgeErrors[keyof GetUrgeErrors];
 
-export type ShowUrgeResponses = {
+export type GetUrgeResponses = {
   200: UrgeDetailsResponse;
 };
 
-export type ShowUrgeResponse = ShowUrgeResponses[keyof ShowUrgeResponses];
+export type GetUrgeResponse = GetUrgeResponses[keyof GetUrgeResponses];
 
 export type SetUrgeData = {
   body: SetUrge;

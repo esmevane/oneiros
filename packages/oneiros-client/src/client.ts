@@ -59,6 +59,7 @@ export const routes = {
     bookmarks_follow: "/bookmarks/follow",
     bookmarks_merge: "/bookmarks/merge",
     bookmarks_share: "/bookmarks/share",
+    bookmarks_submit: "/bookmarks/submit",
     bookmarks_switch: "/bookmarks/switch",
     bookmarks_unfollow: "/bookmarks/unfollow",
     cognitions: "/cognitions",
@@ -72,9 +73,14 @@ export const routes = {
     continuity_wake: "/continuity/:agent/wake",
     experiences: "/experiences",
     host_init: "/host",
+    lens_explain: "/lens/explain",
+    lens_parse: "/lens/parse",
+    lens_query: "/lens/query",
     memories: "/memories",
     peers: "/peers",
     projects: "/projects",
+    projects_follow: "/projects/follow",
+    projects_share: "/projects/share",
     seed_agents: "/seed/agents",
     seed_core: "/seed/core",
     slices: "/slices",
@@ -86,6 +92,8 @@ export const routes = {
   },
   put: {
     agents_by_name: "/agents/:name",
+    experiences_description: "/experiences/:id/description",
+    experiences_sensation: "/experiences/:id/sensation",
     levels_by_name: "/levels/:name",
     natures_by_name: "/natures/:name",
     personas_by_name: "/personas/:name",
@@ -139,8 +147,8 @@ export const api = {
       call(Generated.listPeers({ ...opts, ...throwOff })),
     personas: (opts?: Parameters<typeof Generated.listPersonas>[0]) =>
       call(Generated.listPersonas({ ...opts, ...throwOff })),
-    pressures: (opts?: Parameters<typeof Generated.listPressure>[0]) =>
-      call(Generated.listPressure({ ...opts, ...throwOff })),
+    pressures: (opts?: Parameters<typeof Generated.listPressures>[0]) =>
+      call(Generated.listPressures({ ...opts, ...throwOff })),
     projects: (opts?: Parameters<typeof Generated.listProjects>[0]) =>
       call(Generated.listProjects({ ...opts, ...throwOff })),
     sensations: (opts?: Parameters<typeof Generated.listSensations>[0]) =>
@@ -153,29 +161,29 @@ export const api = {
       call(Generated.listTickets({ ...opts, ...throwOff })),
     urges: (opts?: Parameters<typeof Generated.listUrges>[0]) =>
       call(Generated.listUrges({ ...opts, ...throwOff })),
-    search: (opts?: Parameters<typeof Generated.search>[0]) =>
-      call(Generated.search({ ...opts, ...throwOff })),
+    search: (opts?: Parameters<typeof Generated.searchQuery>[0]) =>
+      call(Generated.searchQuery({ ...opts, ...throwOff })),
     slices: (opts?: Parameters<typeof Generated.listSlices>[0]) =>
       call(Generated.listSlices({ ...opts, ...throwOff })),
-    storage_by_ref_key: (opts: Parameters<typeof Generated.showBlob>[0]) =>
-      call(Generated.showBlob({ ...opts, ...throwOff })),
-    personas_by_name: (opts: Parameters<typeof Generated.showPersona>[0]) =>
-      call(Generated.showPersona({ ...opts, ...throwOff })),
-    sensations_by_name: (opts: Parameters<typeof Generated.showSensation>[0]) =>
-      call(Generated.showSensation({ ...opts, ...throwOff })),
-    tenants_by_id: (opts: Parameters<typeof Generated.showTenant>[0]) =>
-      call(Generated.showTenant({ ...opts, ...throwOff })),
-    textures_by_name: (opts: Parameters<typeof Generated.showTexture>[0]) =>
-      call(Generated.showTexture({ ...opts, ...throwOff })),
-    tickets_by_id: (opts: Parameters<typeof Generated.showTicket>[0]) =>
-      call(Generated.showTicket({ ...opts, ...throwOff })),
-    urges_by_name: (opts: Parameters<typeof Generated.showUrge>[0]) =>
-      call(Generated.showUrge({ ...opts, ...throwOff })),
+    storage_by_ref_key: (opts: Parameters<typeof Generated.getStorage>[0]) =>
+      call(Generated.getStorage({ ...opts, ...throwOff })),
+    personas_by_name: (opts: Parameters<typeof Generated.getPersona>[0]) =>
+      call(Generated.getPersona({ ...opts, ...throwOff })),
+    sensations_by_name: (opts: Parameters<typeof Generated.getSensation>[0]) =>
+      call(Generated.getSensation({ ...opts, ...throwOff })),
+    tenants_by_id: (opts: Parameters<typeof Generated.getTenant>[0]) =>
+      call(Generated.getTenant({ ...opts, ...throwOff })),
+    textures_by_name: (opts: Parameters<typeof Generated.getTexture>[0]) =>
+      call(Generated.getTexture({ ...opts, ...throwOff })),
+    tickets_by_id: (opts: Parameters<typeof Generated.getTicket>[0]) =>
+      call(Generated.getTicket({ ...opts, ...throwOff })),
+    urges_by_name: (opts: Parameters<typeof Generated.getUrge>[0]) =>
+      call(Generated.getUrge({ ...opts, ...throwOff })),
     continuity: (opts?: Parameters<typeof Generated.statusAgent>[0]) =>
       call(Generated.statusAgent({ ...opts, ...throwOff })),
-    trail_from: (opts?: Parameters<typeof Generated.trailFrom>[0]) =>
+    trail_from: (opts: Parameters<typeof Generated.trailFrom>[0]) =>
       call(Generated.trailFrom({ ...opts, ...throwOff })),
-    trail_of: (opts?: Parameters<typeof Generated.trailOf>[0]) =>
+    trail_of: (opts: Parameters<typeof Generated.trailOf>[0]) =>
       call(Generated.trailOf({ ...opts, ...throwOff })),
   },
   post: {
@@ -200,16 +208,24 @@ export const api = {
       call(Generated.createExperience({ ...opts, ...throwOff })),
     projects: (opts: Parameters<typeof Generated.createProject>[0]) =>
       call(Generated.createProject({ ...opts, ...throwOff })),
+    slices: (opts: Parameters<typeof Generated.createSlice>[0]) =>
+      call(Generated.createSlice({ ...opts, ...throwOff })),
     tenants: (opts: Parameters<typeof Generated.createTenant>[0]) =>
       call(Generated.createTenant({ ...opts, ...throwOff })),
     tickets: (opts: Parameters<typeof Generated.createTicket>[0]) =>
       call(Generated.createTicket({ ...opts, ...throwOff })),
+    slices_diff: (opts: Parameters<typeof Generated.diffSlice>[0]) =>
+      call(Generated.diffSlice({ ...opts, ...throwOff })),
     continuity_dream: (opts: Parameters<typeof Generated.dreamAgent>[0]) =>
       call(Generated.dreamAgent({ ...opts, ...throwOff })),
     continuity_emerge: (opts: Parameters<typeof Generated.emergeAgent>[0]) =>
       call(Generated.emergeAgent({ ...opts, ...throwOff })),
+    lens_explain: (opts: Parameters<typeof Generated.explainLens>[0]) =>
+      call(Generated.explainLens({ ...opts, ...throwOff })),
     bookmarks_follow: (opts: Parameters<typeof Generated.followBookmark>[0]) =>
       call(Generated.followBookmark({ ...opts, ...throwOff })),
+    projects_follow: (opts: Parameters<typeof Generated.followProject>[0]) =>
+      call(Generated.followProject({ ...opts, ...throwOff })),
     host_init: (opts: Parameters<typeof Generated.initHost>[0]) =>
       call(Generated.initHost({ ...opts, ...throwOff })),
     continuity_introspect: (
@@ -217,29 +233,33 @@ export const api = {
     ) => call(Generated.introspectAgent({ ...opts, ...throwOff })),
     bookmarks_merge: (opts: Parameters<typeof Generated.mergeBookmark>[0]) =>
       call(Generated.mergeBookmark({ ...opts, ...throwOff })),
+    lens_parse: (opts: Parameters<typeof Generated.parseLens>[0]) =>
+      call(Generated.parseLens({ ...opts, ...throwOff })),
+    lens_query: (opts: Parameters<typeof Generated.queryLens>[0]) =>
+      call(Generated.queryLens({ ...opts, ...throwOff })),
     continuity_reflect: (opts: Parameters<typeof Generated.reflectAgent>[0]) =>
       call(Generated.reflectAgent({ ...opts, ...throwOff })),
     seed_agents: (opts?: Parameters<typeof Generated.seedAgents>[0]) =>
       call(Generated.seedAgents({ ...opts, ...throwOff })),
     seed_core: (opts?: Parameters<typeof Generated.seedCore>[0]) =>
       call(Generated.seedCore({ ...opts, ...throwOff })),
-    slices: (opts: Parameters<typeof Generated.createSlice>[0]) =>
-      call(Generated.createSlice({ ...opts, ...throwOff })),
-    slices_diff: (opts: Parameters<typeof Generated.diffSlices>[0]) =>
-      call(Generated.diffSlices({ ...opts, ...throwOff })),
-    continuity_sense: (opts: Parameters<typeof Generated.senseAgent>[0]) =>
-      call(Generated.senseAgent({ ...opts, ...throwOff })),
+    continuity_sense: (opts: Parameters<typeof Generated.senseContent>[0]) =>
+      call(Generated.senseContent({ ...opts, ...throwOff })),
     bookmarks_share: (opts: Parameters<typeof Generated.shareBookmark>[0]) =>
       call(Generated.shareBookmark({ ...opts, ...throwOff })),
+    projects_share: (opts: Parameters<typeof Generated.shareProject>[0]) =>
+      call(Generated.shareProject({ ...opts, ...throwOff })),
     continuity_sleep: (opts: Parameters<typeof Generated.sleepAgent>[0]) =>
       call(Generated.sleepAgent({ ...opts, ...throwOff })),
+    bookmarks_submit: (opts: Parameters<typeof Generated.submitBookmark>[0]) =>
+      call(Generated.submitBookmark({ ...opts, ...throwOff })),
     bookmarks_switch: (opts: Parameters<typeof Generated.switchBookmark>[0]) =>
       call(Generated.switchBookmark({ ...opts, ...throwOff })),
     bookmarks_unfollow: (
       opts: Parameters<typeof Generated.unfollowBookmark>[0],
     ) => call(Generated.unfollowBookmark({ ...opts, ...throwOff })),
-    storage: (opts: Parameters<typeof Generated.uploadBlob>[0]) =>
-      call(Generated.uploadBlob({ ...opts, ...throwOff })),
+    storage: (opts: Parameters<typeof Generated.uploadStorage>[0]) =>
+      call(Generated.uploadStorage({ ...opts, ...throwOff })),
     tickets_validate: (opts: Parameters<typeof Generated.validateTicket>[0]) =>
       call(Generated.validateTicket({ ...opts, ...throwOff })),
     continuity_wake: (opts: Parameters<typeof Generated.wakeAgent>[0]) =>
@@ -260,29 +280,35 @@ export const api = {
       call(Generated.setUrge({ ...opts, ...throwOff })),
     agents_by_name: (opts: Parameters<typeof Generated.updateAgent>[0]) =>
       call(Generated.updateAgent({ ...opts, ...throwOff })),
+    experiences_description: (
+      opts: Parameters<typeof Generated.updateExperienceDescription>[0],
+    ) => call(Generated.updateExperienceDescription({ ...opts, ...throwOff })),
+    experiences_sensation: (
+      opts: Parameters<typeof Generated.updateExperienceSensation>[0],
+    ) => call(Generated.updateExperienceSensation({ ...opts, ...throwOff })),
   },
   delete: {
     continuity_recede: (opts: Parameters<typeof Generated.recedeAgent>[0]) =>
       call(Generated.recedeAgent({ ...opts, ...throwOff })),
     agents_by_name: (opts: Parameters<typeof Generated.removeAgent>[0]) =>
       call(Generated.removeAgent({ ...opts, ...throwOff })),
-    storage_by_ref_key: (opts: Parameters<typeof Generated.removeBlob>[0]) =>
-      call(Generated.removeBlob({ ...opts, ...throwOff })),
+    storage_by_ref_key: (opts: Parameters<typeof Generated.removeStorage>[0]) =>
+      call(Generated.removeStorage({ ...opts, ...throwOff })),
     connections_by_id: (
-      opts?: Parameters<typeof Generated.removeConnection>[0],
+      opts: Parameters<typeof Generated.removeConnection>[0],
     ) => call(Generated.removeConnection({ ...opts, ...throwOff })),
     levels_by_name: (opts: Parameters<typeof Generated.removeLevel>[0]) =>
       call(Generated.removeLevel({ ...opts, ...throwOff })),
     natures_by_name: (opts: Parameters<typeof Generated.removeNature>[0]) =>
       call(Generated.removeNature({ ...opts, ...throwOff })),
-    peers_by_id: (opts?: Parameters<typeof Generated.removePeer>[0]) =>
+    peers_by_id: (opts: Parameters<typeof Generated.removePeer>[0]) =>
       call(Generated.removePeer({ ...opts, ...throwOff })),
     personas_by_name: (opts: Parameters<typeof Generated.removePersona>[0]) =>
       call(Generated.removePersona({ ...opts, ...throwOff })),
     sensations_by_name: (
       opts: Parameters<typeof Generated.removeSensation>[0],
     ) => call(Generated.removeSensation({ ...opts, ...throwOff })),
-    slices_by_name: (opts?: Parameters<typeof Generated.deleteSlice>[0]) =>
+    slices_by_name: (opts: Parameters<typeof Generated.deleteSlice>[0]) =>
       call(Generated.deleteSlice({ ...opts, ...throwOff })),
     textures_by_name: (opts: Parameters<typeof Generated.removeTexture>[0]) =>
       call(Generated.removeTexture({ ...opts, ...throwOff })),
@@ -375,10 +401,12 @@ type MappedFnNames =
   | "createTenant"
   | "createTicket"
   | "deleteSlice"
-  | "diffSlices"
+  | "diffSlice"
   | "dreamAgent"
   | "emergeAgent"
+  | "explainLens"
   | "followBookmark"
+  | "followProject"
   | "getActor"
   | "getAgent"
   | "getCognition"
@@ -390,14 +418,20 @@ type MappedFnNames =
   | "getMemory"
   | "getNature"
   | "getPeer"
+  | "getPersona"
   | "getPressure"
   | "getProject"
+  | "getSensation"
+  | "getStorage"
+  | "getTenant"
+  | "getTexture"
+  | "getTicket"
+  | "getUrge"
   | "guidebookAgent"
   | "initHost"
   | "introspectAgent"
   | "listActors"
   | "listAgents"
-  | "listBlobs"
   | "listBookmarks"
   | "listCognitions"
   | "listConnections"
@@ -408,31 +442,34 @@ type MappedFnNames =
   | "listNatures"
   | "listPeers"
   | "listPersonas"
-  | "listPressure"
+  | "listPressures"
   | "listProjects"
   | "listSensations"
   | "listSlices"
+  | "listStorage"
   | "listTenants"
   | "listTextures"
   | "listTickets"
   | "listUrges"
   | "mergeBookmark"
+  | "parseLens"
+  | "queryLens"
   | "recedeAgent"
   | "reflectAgent"
   | "removeAgent"
-  | "removeBlob"
   | "removeConnection"
   | "removeLevel"
   | "removeNature"
   | "removePeer"
   | "removePersona"
   | "removeSensation"
+  | "removeStorage"
   | "removeTexture"
   | "removeUrge"
-  | "search"
+  | "searchQuery"
   | "seedAgents"
   | "seedCore"
-  | "senseAgent"
+  | "senseContent"
   | "setLevel"
   | "setNature"
   | "setPersona"
@@ -440,21 +477,18 @@ type MappedFnNames =
   | "setTexture"
   | "setUrge"
   | "shareBookmark"
-  | "showBlob"
-  | "showPersona"
-  | "showSensation"
-  | "showTenant"
-  | "showTexture"
-  | "showTicket"
-  | "showUrge"
+  | "shareProject"
   | "sleepAgent"
   | "statusAgent"
+  | "submitBookmark"
   | "switchBookmark"
   | "trailFrom"
   | "trailOf"
   | "unfollowBookmark"
   | "updateAgent"
-  | "uploadBlob"
+  | "updateExperienceDescription"
+  | "updateExperienceSensation"
+  | "uploadStorage"
   | "validateTicket"
   | "wakeAgent";
 

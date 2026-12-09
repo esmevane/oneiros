@@ -18,6 +18,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Get,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Get.router(
                 SearchQuery::handler,
@@ -73,23 +74,6 @@ impl SearchQuery {
     ) -> Result<Json<SearchResponse>, SearchError> {
         Ok(Json(SearchService::search(&context, &params).await?))
     }
-}
-
-resource_requests! {
-    SearchQuery => |this, client| {
-        let SearchQuery::V1(query) = this;
-        let path = QueryPath::new("/search")
-            .maybe_param("query", query.query.as_ref())
-            .maybe_param("agent", query.agent.as_ref())
-            .maybe_param("kind", query.kind.map(|kind| kind.as_str()))
-            .maybe_param("texture", query.texture.as_ref())
-            .maybe_param("level", query.level.as_ref())
-            .maybe_param("sensation", query.sensation.as_ref())
-            .param("limit", query.filters.limit)
-            .param("offset", query.filters.offset)
-            .finish();
-        client.get(&path).await
-    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, Kinded)]

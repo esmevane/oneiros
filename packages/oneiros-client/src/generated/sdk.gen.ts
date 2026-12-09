@@ -36,21 +36,24 @@ import type {
   CreateBookmarkData,
   CreateBookmarkResponse,
   CreateBookmarkError,
-  SwitchBookmarkData,
-  SwitchBookmarkResponse,
-  SwitchBookmarkError,
+  CollectBookmarkData,
+  CollectBookmarkResponse,
+  CollectBookmarkError,
+  FollowBookmarkData,
+  FollowBookmarkResponse,
+  FollowBookmarkError,
   MergeBookmarkData,
   MergeBookmarkResponse,
   MergeBookmarkError,
   ShareBookmarkData,
   ShareBookmarkResponse,
   ShareBookmarkError,
-  FollowBookmarkData,
-  FollowBookmarkResponse,
-  FollowBookmarkError,
-  CollectBookmarkData,
-  CollectBookmarkResponse,
-  CollectBookmarkError,
+  SubmitBookmarkData,
+  SubmitBookmarkResponse,
+  SubmitBookmarkError,
+  SwitchBookmarkData,
+  SwitchBookmarkResponse,
+  SwitchBookmarkError,
   UnfollowBookmarkData,
   UnfollowBookmarkResponse,
   UnfollowBookmarkError,
@@ -84,27 +87,27 @@ import type {
   RecedeAgentData,
   RecedeAgentResponse,
   RecedeAgentError,
-  WakeAgentData,
-  WakeAgentResponse,
-  WakeAgentError,
   DreamAgentData,
   DreamAgentResponse,
   DreamAgentError,
+  GuidebookAgentData,
+  GuidebookAgentResponse,
+  GuidebookAgentError,
   IntrospectAgentData,
   IntrospectAgentResponse,
   IntrospectAgentError,
   ReflectAgentData,
   ReflectAgentResponse,
   ReflectAgentError,
-  SenseAgentData,
-  SenseAgentResponse,
-  SenseAgentError,
+  SenseContentData,
+  SenseContentResponse,
+  SenseContentError,
   SleepAgentData,
   SleepAgentResponse,
   SleepAgentError,
-  GuidebookAgentData,
-  GuidebookAgentResponse,
-  GuidebookAgentError,
+  WakeAgentData,
+  WakeAgentResponse,
+  WakeAgentError,
   ListExperiencesData,
   ListExperiencesResponse,
   ListExperiencesError,
@@ -114,6 +117,12 @@ import type {
   GetExperienceData,
   GetExperienceResponse,
   GetExperienceError,
+  UpdateExperienceDescriptionData,
+  UpdateExperienceDescriptionResponse,
+  UpdateExperienceDescriptionError,
+  UpdateExperienceSensationData,
+  UpdateExperienceSensationResponse,
+  UpdateExperienceSensationError,
   ListFollowsData,
   ListFollowsResponse,
   ListFollowsError,
@@ -171,15 +180,15 @@ import type {
   RemovePersonaData,
   RemovePersonaResponse,
   RemovePersonaError,
-  ShowPersonaData,
-  ShowPersonaResponse,
-  ShowPersonaError,
+  GetPersonaData,
+  GetPersonaResponse,
+  GetPersonaError,
   SetPersonaData,
   SetPersonaResponse,
   SetPersonaError,
-  ListPressureData,
-  ListPressureResponse,
-  ListPressureError,
+  ListPressuresData,
+  ListPressuresResponse,
+  ListPressuresError,
   GetPressureData,
   GetPressureResponse,
   GetPressureError,
@@ -189,54 +198,69 @@ import type {
   CreateProjectData,
   CreateProjectResponse,
   CreateProjectError,
+  FollowProjectData,
+  FollowProjectResponse,
+  FollowProjectError,
+  ShareProjectData,
+  ShareProjectResponse,
+  ShareProjectError,
   GetProjectData,
   GetProjectResponse,
   GetProjectError,
-  SearchData,
-  SearchResponse2,
-  SearchError,
-  SeedCoreData,
-  SeedCoreResponse,
-  SeedCoreError,
+  SearchQueryData,
+  SearchQueryResponse,
+  SearchQueryError,
   SeedAgentsData,
   SeedAgentsResponse,
   SeedAgentsError,
+  SeedCoreData,
+  SeedCoreResponse,
+  SeedCoreError,
   ListSensationsData,
   ListSensationsResponse,
   ListSensationsError,
   RemoveSensationData,
   RemoveSensationResponse,
   RemoveSensationError,
-  ShowSensationData,
-  ShowSensationResponse,
-  ShowSensationError,
+  GetSensationData,
+  GetSensationResponse,
+  GetSensationError,
   SetSensationData,
   SetSensationResponse,
   SetSensationError,
-  ListBlobsData,
-  ListBlobsResponse,
-  ListBlobsError,
-  UploadBlobData,
-  UploadBlobResponse,
-  UploadBlobError,
-  RemoveBlobData,
-  RemoveBlobResponse,
-  RemoveBlobError,
-  ShowBlobData,
-  ShowBlobResponse,
-  ShowBlobError,
+  ListStorageData,
+  ListStorageResponse,
+  ListStorageError,
+  UploadStorageData,
+  UploadStorageResponse,
+  UploadStorageError,
+  RemoveStorageData,
+  RemoveStorageResponse,
+  RemoveStorageError,
+  GetStorageData,
+  GetStorageResponse,
+  GetStorageError,
   InitHostData,
   InitHostResponse,
   InitHostError,
-  DiffSlicesData,
-  DiffSlicesResponse,
-  DiffSlicesError,
+  ExplainLensData,
+  ExplainLensResponse,
+  ExplainLensError,
+  ParseLensData,
+  ParseLensResponse,
+  ParseLensError,
+  QueryLensData,
+  QueryLensResponse,
+  QueryLensError,
   ListSlicesData,
   ListSlicesResponse,
   ListSlicesError,
   CreateSliceData,
   CreateSliceResponse,
   CreateSliceError,
+  DiffSliceData,
+  DiffSliceResponse,
+  DiffSliceError,
   DeleteSliceData,
   DeleteSliceResponse,
   DeleteSliceError,
@@ -246,18 +270,18 @@ import type {
   CreateTenantData,
   CreateTenantResponse,
   CreateTenantError,
-  ShowTenantData,
-  ShowTenantResponse,
-  ShowTenantError,
+  GetTenantData,
+  GetTenantResponse,
+  GetTenantError,
   ListTexturesData,
   ListTexturesResponse,
   ListTexturesError,
   RemoveTextureData,
   RemoveTextureResponse,
   RemoveTextureError,
-  ShowTextureData,
-  ShowTextureResponse,
-  ShowTextureError,
+  GetTextureData,
+  GetTextureResponse,
+  GetTextureError,
   SetTextureData,
   SetTextureResponse,
   SetTextureError,
@@ -267,27 +291,27 @@ import type {
   CreateTicketData,
   CreateTicketResponse,
   CreateTicketError,
-  ShowTicketData,
-  ShowTicketResponse,
-  ShowTicketError,
   ValidateTicketData,
   ValidateTicketResponse,
   ValidateTicketError,
-  TrailOfData,
-  TrailOfResponse,
-  TrailOfError,
+  GetTicketData,
+  GetTicketResponse,
+  GetTicketError,
   TrailFromData,
   TrailFromResponse,
   TrailFromError,
+  TrailOfData,
+  TrailOfResponse,
+  TrailOfError,
   ListUrgesData,
   ListUrgesResponse,
   ListUrgesError,
   RemoveUrgeData,
   RemoveUrgeResponse,
   RemoveUrgeError,
-  ShowUrgeData,
-  ShowUrgeResponse,
-  ShowUrgeError,
+  GetUrgeData,
+  GetUrgeResponse,
+  GetUrgeError,
   SetUrgeData,
   SetUrgeResponse,
   SetUrgeError,
@@ -542,15 +566,15 @@ export const createBookmark = <ThrowOnError extends boolean = false>(
 };
 
 /**
- * Switch to a bookmark
- * Set the active bookmark, making its timeline view the current working context.
+ * Collect events into a bookmark
+ * Collect events from a followed source or directly from a peer host (via --from). Uses the chronicle Merkle diff for efficient sync.
  */
-export const switchBookmark = <ThrowOnError extends boolean = false>(
-  options: Options<SwitchBookmarkData, ThrowOnError>,
+export const collectBookmark = <ThrowOnError extends boolean = false>(
+  options: Options<CollectBookmarkData, ThrowOnError>,
 ) => {
   return (options.client ?? _heyApiClient).post<
-    SwitchBookmarkResponse,
-    SwitchBookmarkError,
+    CollectBookmarkResponse,
+    CollectBookmarkError,
     ThrowOnError
   >({
     security: [
@@ -559,7 +583,34 @@ export const switchBookmark = <ThrowOnError extends boolean = false>(
         type: "http",
       },
     ],
-    url: "/bookmarks/switch",
+    url: "/bookmarks/collect",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options?.headers,
+    },
+  });
+};
+
+/**
+ * Follow a bookmark link
+ * Create a local bookmark by following a remote `oneiros://` link, preserving provenance.
+ */
+export const followBookmark = <ThrowOnError extends boolean = false>(
+  options: Options<FollowBookmarkData, ThrowOnError>,
+) => {
+  return (options.client ?? _heyApiClient).post<
+    FollowBookmarkResponse,
+    FollowBookmarkError,
+    ThrowOnError
+  >({
+    security: [
+      {
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/bookmarks/follow",
     ...options,
     headers: {
       "Content-Type": "application/json",
@@ -623,15 +674,15 @@ export const shareBookmark = <ThrowOnError extends boolean = false>(
 };
 
 /**
- * Follow a bookmark link
- * Create a local bookmark by following a remote `oneiros://` link, preserving provenance.
+ * Submit a bookmark to a remote
+ * Submit a bookmark to a peer host. Requires a write-scoped ticket on the remote. Use --as to rename.
  */
-export const followBookmark = <ThrowOnError extends boolean = false>(
-  options: Options<FollowBookmarkData, ThrowOnError>,
+export const submitBookmark = <ThrowOnError extends boolean = false>(
+  options: Options<SubmitBookmarkData, ThrowOnError>,
 ) => {
   return (options.client ?? _heyApiClient).post<
-    FollowBookmarkResponse,
-    FollowBookmarkError,
+    SubmitBookmarkResponse,
+    SubmitBookmarkError,
     ThrowOnError
   >({
     security: [
@@ -640,7 +691,7 @@ export const followBookmark = <ThrowOnError extends boolean = false>(
         type: "http",
       },
     ],
-    url: "/bookmarks/follow",
+    url: "/bookmarks/submit",
     ...options,
     headers: {
       "Content-Type": "application/json",
@@ -650,15 +701,15 @@ export const followBookmark = <ThrowOnError extends boolean = false>(
 };
 
 /**
- * Collect from a bookmark
- * Incrementally fetch new events into a followed bookmark from its remote source.
+ * Switch to a bookmark
+ * Set the active bookmark, making its timeline view the current working context.
  */
-export const collectBookmark = <ThrowOnError extends boolean = false>(
-  options: Options<CollectBookmarkData, ThrowOnError>,
+export const switchBookmark = <ThrowOnError extends boolean = false>(
+  options: Options<SwitchBookmarkData, ThrowOnError>,
 ) => {
   return (options.client ?? _heyApiClient).post<
-    CollectBookmarkResponse,
-    CollectBookmarkError,
+    SwitchBookmarkResponse,
+    SwitchBookmarkError,
     ThrowOnError
   >({
     security: [
@@ -667,7 +718,7 @@ export const collectBookmark = <ThrowOnError extends boolean = false>(
         type: "http",
       },
     ],
-    url: "/bookmarks/collect",
+    url: "/bookmarks/switch",
     ...options,
     headers: {
       "Content-Type": "application/json",
@@ -831,9 +882,9 @@ export const createConnection = <ThrowOnError extends boolean = false>(
  * Delete a relationship between entities, removing it from the graph.
  */
 export const removeConnection = <ThrowOnError extends boolean = false>(
-  options?: Options<RemoveConnectionData, ThrowOnError>,
+  options: Options<RemoveConnectionData, ThrowOnError>,
 ) => {
-  return (options?.client ?? _heyApiClient).delete<
+  return (options.client ?? _heyApiClient).delete<
     RemoveConnectionResponse,
     RemoveConnectionError,
     ThrowOnError
@@ -946,29 +997,6 @@ export const recedeAgent = <ThrowOnError extends boolean = false>(
 };
 
 /**
- * Wake an agent
- * Restore a dormant agent to an active state, making it ready to receive work.
- */
-export const wakeAgent = <ThrowOnError extends boolean = false>(
-  options: Options<WakeAgentData, ThrowOnError>,
-) => {
-  return (options.client ?? _heyApiClient).post<
-    WakeAgentResponse,
-    WakeAgentError,
-    ThrowOnError
-  >({
-    security: [
-      {
-        scheme: "bearer",
-        type: "http",
-      },
-    ],
-    url: "/continuity/{agent}/wake",
-    ...options,
-  });
-};
-
-/**
  * Dream an agent
  * Generate a cognitive context document from the agent's accumulated thoughts and memories.
  */
@@ -987,6 +1015,29 @@ export const dreamAgent = <ThrowOnError extends boolean = false>(
       },
     ],
     url: "/continuity/{agent}/dream",
+    ...options,
+  });
+};
+
+/**
+ * Get agent guidebook
+ * Retrieve the accumulated guidance document that shapes the agent's cognitive style and constraints.
+ */
+export const guidebookAgent = <ThrowOnError extends boolean = false>(
+  options: Options<GuidebookAgentData, ThrowOnError>,
+) => {
+  return (options.client ?? _heyApiClient).get<
+    GuidebookAgentResponse,
+    GuidebookAgentError,
+    ThrowOnError
+  >({
+    security: [
+      {
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/continuity/{agent}/guidebook",
     ...options,
   });
 };
@@ -1041,12 +1092,12 @@ export const reflectAgent = <ThrowOnError extends boolean = false>(
  * Sense an agent
  * Sample the agent's current cognitive pressure and activity without modifying its state.
  */
-export const senseAgent = <ThrowOnError extends boolean = false>(
-  options: Options<SenseAgentData, ThrowOnError>,
+export const senseContent = <ThrowOnError extends boolean = false>(
+  options: Options<SenseContentData, ThrowOnError>,
 ) => {
   return (options.client ?? _heyApiClient).post<
-    SenseAgentResponse,
-    SenseAgentError,
+    SenseContentResponse,
+    SenseContentError,
     ThrowOnError
   >({
     security: [
@@ -1088,15 +1139,15 @@ export const sleepAgent = <ThrowOnError extends boolean = false>(
 };
 
 /**
- * Get agent guidebook
- * Retrieve the accumulated guidance document that shapes the agent's cognitive style and constraints.
+ * Wake an agent
+ * Restore a dormant agent to an active state, making it ready to receive work.
  */
-export const guidebookAgent = <ThrowOnError extends boolean = false>(
-  options: Options<GuidebookAgentData, ThrowOnError>,
+export const wakeAgent = <ThrowOnError extends boolean = false>(
+  options: Options<WakeAgentData, ThrowOnError>,
 ) => {
-  return (options.client ?? _heyApiClient).get<
-    GuidebookAgentResponse,
-    GuidebookAgentError,
+  return (options.client ?? _heyApiClient).post<
+    WakeAgentResponse,
+    WakeAgentError,
     ThrowOnError
   >({
     security: [
@@ -1105,7 +1156,7 @@ export const guidebookAgent = <ThrowOnError extends boolean = false>(
         type: "http",
       },
     ],
-    url: "/continuity/{agent}/guidebook",
+    url: "/continuity/{agent}/wake",
     ...options,
   });
 };
@@ -1184,6 +1235,62 @@ export const getExperience = <ThrowOnError extends boolean = false>(
 };
 
 /**
+ * Update an experience description
+ * Modify the description of a specific marked moment.
+ */
+export const updateExperienceDescription = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<UpdateExperienceDescriptionData, ThrowOnError>,
+) => {
+  return (options.client ?? _heyApiClient).put<
+    UpdateExperienceDescriptionResponse,
+    UpdateExperienceDescriptionError,
+    ThrowOnError
+  >({
+    security: [
+      {
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/experiences/{id}/description",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options?.headers,
+    },
+  });
+};
+
+/**
+ * Update an experience sensation
+ * Modify the sensation of a specific marked moment.
+ */
+export const updateExperienceSensation = <ThrowOnError extends boolean = false>(
+  options: Options<UpdateExperienceSensationData, ThrowOnError>,
+) => {
+  return (options.client ?? _heyApiClient).put<
+    UpdateExperienceSensationResponse,
+    UpdateExperienceSensationError,
+    ThrowOnError
+  >({
+    security: [
+      {
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/experiences/{id}/sensation",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options?.headers,
+    },
+  });
+};
+
+/**
  * List follows
  * List all follow records on this host.
  */
@@ -1195,12 +1302,6 @@ export const listFollows = <ThrowOnError extends boolean = false>(
     ListFollowsError,
     ThrowOnError
   >({
-    security: [
-      {
-        scheme: "bearer",
-        type: "http",
-      },
-    ],
     url: "/follows",
     ...options,
   });
@@ -1218,12 +1319,6 @@ export const getFollow = <ThrowOnError extends boolean = false>(
     GetFollowError,
     ThrowOnError
   >({
-    security: [
-      {
-        scheme: "bearer",
-        type: "http",
-      },
-    ],
     url: "/follows/{id}",
     ...options,
   });
@@ -1496,7 +1591,7 @@ export const setNature = <ThrowOnError extends boolean = false>(
 
 /**
  * List peers
- * List all remote projects registered as peers of the current project.
+ * List all known peer hosts.
  */
 export const listPeers = <ThrowOnError extends boolean = false>(
   options?: Options<ListPeersData, ThrowOnError>,
@@ -1506,6 +1601,12 @@ export const listPeers = <ThrowOnError extends boolean = false>(
     ListPeersError,
     ThrowOnError
   >({
+    security: [
+      {
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
     url: "/peers",
     ...options,
   });
@@ -1513,7 +1614,7 @@ export const listPeers = <ThrowOnError extends boolean = false>(
 
 /**
  * Add a peer
- * Register a remote project as a peer, enabling event exchange and distribution.
+ * Register a remote host as a peer. Provide an oneiros:// URI to add a remote peer with ticket-based auth, or a plain address for a follow peer.
  */
 export const addPeer = <ThrowOnError extends boolean = false>(
   options: Options<AddPeerData, ThrowOnError>,
@@ -1523,6 +1624,12 @@ export const addPeer = <ThrowOnError extends boolean = false>(
     AddPeerError,
     ThrowOnError
   >({
+    security: [
+      {
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
     url: "/peers",
     ...options,
     headers: {
@@ -1534,16 +1641,22 @@ export const addPeer = <ThrowOnError extends boolean = false>(
 
 /**
  * Remove a peer
- * Deregister a remote project as a peer, stopping further event exchange with it.
+ * Deregister a peer host.
  */
 export const removePeer = <ThrowOnError extends boolean = false>(
-  options?: Options<RemovePeerData, ThrowOnError>,
+  options: Options<RemovePeerData, ThrowOnError>,
 ) => {
-  return (options?.client ?? _heyApiClient).delete<
+  return (options.client ?? _heyApiClient).delete<
     RemovePeerResponse,
     RemovePeerError,
     ThrowOnError
   >({
+    security: [
+      {
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
     url: "/peers/{id}",
     ...options,
   });
@@ -1551,7 +1664,7 @@ export const removePeer = <ThrowOnError extends boolean = false>(
 
 /**
  * Get a peer
- * Look up the connection details for a specific registered peer.
+ * Look up the connection details for a specific peer.
  */
 export const getPeer = <ThrowOnError extends boolean = false>(
   options: Options<GetPeerData, ThrowOnError>,
@@ -1561,6 +1674,12 @@ export const getPeer = <ThrowOnError extends boolean = false>(
     GetPeerError,
     ThrowOnError
   >({
+    security: [
+      {
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
     url: "/peers/{id}",
     ...options,
   });
@@ -1613,15 +1732,15 @@ export const removePersona = <ThrowOnError extends boolean = false>(
 };
 
 /**
- * Show a persona
+ * Get a persona
  * Retrieve a single agent category by name.
  */
-export const showPersona = <ThrowOnError extends boolean = false>(
-  options: Options<ShowPersonaData, ThrowOnError>,
+export const getPersona = <ThrowOnError extends boolean = false>(
+  options: Options<GetPersonaData, ThrowOnError>,
 ) => {
   return (options.client ?? _heyApiClient).get<
-    ShowPersonaResponse,
-    ShowPersonaError,
+    GetPersonaResponse,
+    GetPersonaError,
     ThrowOnError
   >({
     security: [
@@ -1636,7 +1755,7 @@ export const showPersona = <ThrowOnError extends boolean = false>(
 };
 
 /**
- * Define a persona
+ * Set a persona
  * Create or update an agent category.
  */
 export const setPersona = <ThrowOnError extends boolean = false>(
@@ -1666,12 +1785,12 @@ export const setPersona = <ThrowOnError extends boolean = false>(
  * List pressure readings
  * See all current cognitive pressure measurements across the project.
  */
-export const listPressure = <ThrowOnError extends boolean = false>(
-  options?: Options<ListPressureData, ThrowOnError>,
+export const listPressures = <ThrowOnError extends boolean = false>(
+  options?: Options<ListPressuresData, ThrowOnError>,
 ) => {
   return (options?.client ?? _heyApiClient).get<
-    ListPressureResponse,
-    ListPressureError,
+    ListPressuresResponse,
+    ListPressuresError,
     ThrowOnError
   >({
     security: [
@@ -1747,6 +1866,48 @@ export const createProject = <ThrowOnError extends boolean = false>(
 };
 
 /**
+ * Follow a project
+ * Create a repository peer by following a project share URI.
+ */
+export const followProject = <ThrowOnError extends boolean = false>(
+  options: Options<FollowProjectData, ThrowOnError>,
+) => {
+  return (options.client ?? _heyApiClient).post<
+    FollowProjectResponse,
+    FollowProjectError,
+    ThrowOnError
+  >({
+    url: "/projects/follow",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options?.headers,
+    },
+  });
+};
+
+/**
+ * Share a project
+ * Issue a project-scoped ticket and print the URI for peer access.
+ */
+export const shareProject = <ThrowOnError extends boolean = false>(
+  options: Options<ShareProjectData, ThrowOnError>,
+) => {
+  return (options.client ?? _heyApiClient).post<
+    ShareProjectResponse,
+    ShareProjectError,
+    ThrowOnError
+  >({
+    url: "/projects/share",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options?.headers,
+    },
+  });
+};
+
+/**
  * Get a project
  * Look up details for a specific project by name or ID.
  */
@@ -1767,12 +1928,12 @@ export const getProject = <ThrowOnError extends boolean = false>(
  * Search the project
  * Query across agents, cognitions, memories, and other entities in the project.
  */
-export const search = <ThrowOnError extends boolean = false>(
-  options?: Options<SearchData, ThrowOnError>,
+export const searchQuery = <ThrowOnError extends boolean = false>(
+  options?: Options<SearchQueryData, ThrowOnError>,
 ) => {
   return (options?.client ?? _heyApiClient).get<
-    SearchResponse2,
-    SearchError,
+    SearchQueryResponse,
+    SearchQueryError,
     ThrowOnError
   >({
     security: [
@@ -1782,29 +1943,6 @@ export const search = <ThrowOnError extends boolean = false>(
       },
     ],
     url: "/search",
-    ...options,
-  });
-};
-
-/**
- * Seed core vocabulary
- * Plant the foundational textures, sensations, urges, and personas into the project.
- */
-export const seedCore = <ThrowOnError extends boolean = false>(
-  options?: Options<SeedCoreData, ThrowOnError>,
-) => {
-  return (options?.client ?? _heyApiClient).post<
-    SeedCoreResponse,
-    SeedCoreError,
-    ThrowOnError
-  >({
-    security: [
-      {
-        scheme: "bearer",
-        type: "http",
-      },
-    ],
-    url: "/seed/core",
     ...options,
   });
 };
@@ -1828,6 +1966,29 @@ export const seedAgents = <ThrowOnError extends boolean = false>(
       },
     ],
     url: "/seed/agents",
+    ...options,
+  });
+};
+
+/**
+ * Seed core vocabulary
+ * Plant the foundational textures, sensations, urges, and personas into the project.
+ */
+export const seedCore = <ThrowOnError extends boolean = false>(
+  options?: Options<SeedCoreData, ThrowOnError>,
+) => {
+  return (options?.client ?? _heyApiClient).post<
+    SeedCoreResponse,
+    SeedCoreError,
+    ThrowOnError
+  >({
+    security: [
+      {
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/seed/core",
     ...options,
   });
 };
@@ -1882,12 +2043,12 @@ export const removeSensation = <ThrowOnError extends boolean = false>(
  * Show a sensation
  * Retrieve a single quality of experience by name.
  */
-export const showSensation = <ThrowOnError extends boolean = false>(
-  options: Options<ShowSensationData, ThrowOnError>,
+export const getSensation = <ThrowOnError extends boolean = false>(
+  options: Options<GetSensationData, ThrowOnError>,
 ) => {
   return (options.client ?? _heyApiClient).get<
-    ShowSensationResponse,
-    ShowSensationError,
+    GetSensationResponse,
+    GetSensationError,
     ThrowOnError
   >({
     security: [
@@ -1932,12 +2093,12 @@ export const setSensation = <ThrowOnError extends boolean = false>(
  * List files
  * See all blobs currently stored in the project's archive.
  */
-export const listBlobs = <ThrowOnError extends boolean = false>(
-  options?: Options<ListBlobsData, ThrowOnError>,
+export const listStorage = <ThrowOnError extends boolean = false>(
+  options?: Options<ListStorageData, ThrowOnError>,
 ) => {
   return (options?.client ?? _heyApiClient).get<
-    ListBlobsResponse,
-    ListBlobsError,
+    ListStorageResponse,
+    ListStorageError,
     ThrowOnError
   >({
     security: [
@@ -1955,12 +2116,12 @@ export const listBlobs = <ThrowOnError extends boolean = false>(
  * Upload a file
  * Store a file as a blob in the project's archive.
  */
-export const uploadBlob = <ThrowOnError extends boolean = false>(
-  options: Options<UploadBlobData, ThrowOnError>,
+export const uploadStorage = <ThrowOnError extends boolean = false>(
+  options: Options<UploadStorageData, ThrowOnError>,
 ) => {
   return (options.client ?? _heyApiClient).post<
-    UploadBlobResponse,
-    UploadBlobError,
+    UploadStorageResponse,
+    UploadStorageError,
     ThrowOnError
   >({
     security: [
@@ -1982,12 +2143,12 @@ export const uploadBlob = <ThrowOnError extends boolean = false>(
  * Remove a file
  * Delete a blob from the project's archive.
  */
-export const removeBlob = <ThrowOnError extends boolean = false>(
-  options: Options<RemoveBlobData, ThrowOnError>,
+export const removeStorage = <ThrowOnError extends boolean = false>(
+  options: Options<RemoveStorageData, ThrowOnError>,
 ) => {
   return (options.client ?? _heyApiClient).delete<
-    RemoveBlobResponse,
-    RemoveBlobError,
+    RemoveStorageResponse,
+    RemoveStorageError,
     ThrowOnError
   >({
     security: [
@@ -2005,12 +2166,12 @@ export const removeBlob = <ThrowOnError extends boolean = false>(
  * Show a file
  * Retrieve metadata and content for a specific archived blob.
  */
-export const showBlob = <ThrowOnError extends boolean = false>(
-  options: Options<ShowBlobData, ThrowOnError>,
+export const getStorage = <ThrowOnError extends boolean = false>(
+  options: Options<GetStorageData, ThrowOnError>,
 ) => {
   return (options.client ?? _heyApiClient).get<
-    ShowBlobResponse,
-    ShowBlobError,
+    GetStorageResponse,
+    GetStorageError,
     ThrowOnError
   >({
     security: [
@@ -2046,24 +2207,60 @@ export const initHost = <ThrowOnError extends boolean = false>(
 };
 
 /**
- * Diff two slices
- * Compare two slices and return the event counts unique to each and shared between them.
+ * Explain a lens
+ * Parse, validate, and compile a lens expression, returning the intermediate representation.
  */
-export const diffSlices = <ThrowOnError extends boolean = false>(
-  options: Options<DiffSlicesData, ThrowOnError>,
+export const explainLens = <ThrowOnError extends boolean = false>(
+  options: Options<ExplainLensData, ThrowOnError>,
 ) => {
   return (options.client ?? _heyApiClient).post<
-    DiffSlicesResponse,
-    DiffSlicesError,
+    ExplainLensResponse,
+    ExplainLensError,
     ThrowOnError
   >({
-    security: [
-      {
-        scheme: "bearer",
-        type: "http",
-      },
-    ],
-    url: "/slices/diff",
+    url: "/lens/explain",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options?.headers,
+    },
+  });
+};
+
+/**
+ * Parse a lens
+ * Parse a lens query expression and return its round-trip display form.
+ */
+export const parseLens = <ThrowOnError extends boolean = false>(
+  options: Options<ParseLensData, ThrowOnError>,
+) => {
+  return (options.client ?? _heyApiClient).post<
+    ParseLensResponse,
+    ParseLensError,
+    ThrowOnError
+  >({
+    url: "/lens/parse",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options?.headers,
+    },
+  });
+};
+
+/**
+ * Query a lens
+ * Execute a lens query and return matching hits from the project.
+ */
+export const queryLens = <ThrowOnError extends boolean = false>(
+  options: Options<QueryLensData, ThrowOnError>,
+) => {
+  return (options.client ?? _heyApiClient).post<
+    QueryLensResponse,
+    QueryLensError,
+    ThrowOnError
+  >({
+    url: "/lens/query",
     ...options,
     headers: {
       "Content-Type": "application/json",
@@ -2123,13 +2320,40 @@ export const createSlice = <ThrowOnError extends boolean = false>(
 };
 
 /**
+ * Diff two slices
+ * Compare two slices and return the event counts unique to each and shared between them.
+ */
+export const diffSlice = <ThrowOnError extends boolean = false>(
+  options: Options<DiffSliceData, ThrowOnError>,
+) => {
+  return (options.client ?? _heyApiClient).post<
+    DiffSliceResponse,
+    DiffSliceError,
+    ThrowOnError
+  >({
+    security: [
+      {
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/slices/diff",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options?.headers,
+    },
+  });
+};
+
+/**
  * Delete a slice
  * Delete a slice by name.
  */
 export const deleteSlice = <ThrowOnError extends boolean = false>(
-  options?: Options<DeleteSliceData, ThrowOnError>,
+  options: Options<DeleteSliceData, ThrowOnError>,
 ) => {
-  return (options?.client ?? _heyApiClient).delete<
+  return (options.client ?? _heyApiClient).delete<
     DeleteSliceResponse,
     DeleteSliceError,
     ThrowOnError
@@ -2187,12 +2411,12 @@ export const createTenant = <ThrowOnError extends boolean = false>(
  * Show a tenant
  * Retrieve details for a specific tenant project on this host.
  */
-export const showTenant = <ThrowOnError extends boolean = false>(
-  options: Options<ShowTenantData, ThrowOnError>,
+export const getTenant = <ThrowOnError extends boolean = false>(
+  options: Options<GetTenantData, ThrowOnError>,
 ) => {
   return (options.client ?? _heyApiClient).get<
-    ShowTenantResponse,
-    ShowTenantError,
+    GetTenantResponse,
+    GetTenantError,
     ThrowOnError
   >({
     url: "/tenants/{id}",
@@ -2250,12 +2474,12 @@ export const removeTexture = <ThrowOnError extends boolean = false>(
  * Show a texture
  * Retrieve a single quality of thought by name.
  */
-export const showTexture = <ThrowOnError extends boolean = false>(
-  options: Options<ShowTextureData, ThrowOnError>,
+export const getTexture = <ThrowOnError extends boolean = false>(
+  options: Options<GetTextureData, ThrowOnError>,
 ) => {
   return (options.client ?? _heyApiClient).get<
-    ShowTextureResponse,
-    ShowTextureError,
+    GetTextureResponse,
+    GetTextureError,
     ThrowOnError
   >({
     security: [
@@ -2335,25 +2559,8 @@ export const createTicket = <ThrowOnError extends boolean = false>(
 };
 
 /**
- * Show a ticket
- * Retrieve the details of a specific project access ticket.
- */
-export const showTicket = <ThrowOnError extends boolean = false>(
-  options: Options<ShowTicketData, ThrowOnError>,
-) => {
-  return (options.client ?? _heyApiClient).get<
-    ShowTicketResponse,
-    ShowTicketError,
-    ThrowOnError
-  >({
-    url: "/tickets/{id}",
-    ...options,
-  });
-};
-
-/**
  * Validate a ticket
- * Check whether a project access ticket is currently valid.
+ * Verify that a ticket is still valid and not revoked.
  */
 export const validateTicket = <ThrowOnError extends boolean = false>(
   options: Options<ValidateTicketData, ThrowOnError>,
@@ -2373,24 +2580,18 @@ export const validateTicket = <ThrowOnError extends boolean = false>(
 };
 
 /**
- * Events that touched an entity
- * Return the events that touched the entity at this ref, oldest first.
+ * Show a ticket
+ * Retrieve the details of a specific project access ticket.
  */
-export const trailOf = <ThrowOnError extends boolean = false>(
-  options?: Options<TrailOfData, ThrowOnError>,
+export const getTicket = <ThrowOnError extends boolean = false>(
+  options: Options<GetTicketData, ThrowOnError>,
 ) => {
-  return (options?.client ?? _heyApiClient).get<
-    TrailOfResponse,
-    TrailOfError,
+  return (options.client ?? _heyApiClient).get<
+    GetTicketResponse,
+    GetTicketError,
     ThrowOnError
   >({
-    security: [
-      {
-        scheme: "bearer",
-        type: "http",
-      },
-    ],
-    url: "/trail/of/{ref}",
+    url: "/tickets/{id}",
     ...options,
   });
 };
@@ -2400,9 +2601,9 @@ export const trailOf = <ThrowOnError extends boolean = false>(
  * Return the entity refs that this event emitted.
  */
 export const trailFrom = <ThrowOnError extends boolean = false>(
-  options?: Options<TrailFromData, ThrowOnError>,
+  options: Options<TrailFromData, ThrowOnError>,
 ) => {
-  return (options?.client ?? _heyApiClient).get<
+  return (options.client ?? _heyApiClient).get<
     TrailFromResponse,
     TrailFromError,
     ThrowOnError
@@ -2419,8 +2620,31 @@ export const trailFrom = <ThrowOnError extends boolean = false>(
 };
 
 /**
+ * Events that touched an entity
+ * Return the events that touched the entity at this ref, oldest first.
+ */
+export const trailOf = <ThrowOnError extends boolean = false>(
+  options: Options<TrailOfData, ThrowOnError>,
+) => {
+  return (options.client ?? _heyApiClient).get<
+    TrailOfResponse,
+    TrailOfError,
+    ThrowOnError
+  >({
+    security: [
+      {
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/trail/of/{ref}",
+    ...options,
+  });
+};
+
+/**
  * List urges
- * See all defined cognitive drives available to agents.
+ * See all defined qualities of cognitive drive available to agents.
  */
 export const listUrges = <ThrowOnError extends boolean = false>(
   options?: Options<ListUrgesData, ThrowOnError>,
@@ -2442,8 +2666,8 @@ export const listUrges = <ThrowOnError extends boolean = false>(
 };
 
 /**
- * Remove an urge
- * Delete a cognitive drive from the project's vocabulary.
+ * Remove a urge
+ * Delete a quality of cognitive drive from the project's vocabulary.
  */
 export const removeUrge = <ThrowOnError extends boolean = false>(
   options: Options<RemoveUrgeData, ThrowOnError>,
@@ -2465,15 +2689,15 @@ export const removeUrge = <ThrowOnError extends boolean = false>(
 };
 
 /**
- * Show an urge
- * Retrieve a single cognitive drive by name.
+ * Show a urge
+ * Retrieve a single quality of cognitive drive by name.
  */
-export const showUrge = <ThrowOnError extends boolean = false>(
-  options: Options<ShowUrgeData, ThrowOnError>,
+export const getUrge = <ThrowOnError extends boolean = false>(
+  options: Options<GetUrgeData, ThrowOnError>,
 ) => {
   return (options.client ?? _heyApiClient).get<
-    ShowUrgeResponse,
-    ShowUrgeError,
+    GetUrgeResponse,
+    GetUrgeError,
     ThrowOnError
   >({
     security: [
@@ -2488,8 +2712,8 @@ export const showUrge = <ThrowOnError extends boolean = false>(
 };
 
 /**
- * Define an urge
- * Create or update a cognitive drive in the project's vocabulary.
+ * Define a urge
+ * Create or update a quality of cognitive drive in the project's vocabulary.
  */
 export const setUrge = <ThrowOnError extends boolean = false>(
   options: Options<SetUrgeData, ThrowOnError>,

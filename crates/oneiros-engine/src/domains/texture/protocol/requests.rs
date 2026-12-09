@@ -22,13 +22,13 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Put,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Put.router(
                 SetTexture::handler,
                 move |op| {
                     let op = docs.transform(op);
                     op.security_requirement("BearerToken")
-                        .input::<NamePathParam<TextureName>>()
                         .response::<200, Json<TextureSetResponse>>()
                 },
             )
@@ -68,7 +68,7 @@ impl SetTexture {
 versioned! {
     #[derive(JsonSchema)]
     #[annotation(ResourceMeta {
-        path: "/{name}",
+        path: "/{name=key}",
         summary: "Show a texture",
         description: "Retrieve a single quality of thought by name.",
         content: include_str!("../features/skills/show.md"),
@@ -76,13 +76,13 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Get,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Get.router(
                 GetTexture::handler,
                 move |op| {
                     let op = docs.transform(op);
                     op.security_requirement("BearerToken")
-                        .input::<NamePathParam<TextureName>>()
                         .response::<200, Json<TextureDetailsResponse>>()
                 },
             )
@@ -118,13 +118,13 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Delete,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Delete.router(
                 RemoveTexture::handler,
                 move |op| {
                     let op = docs.transform(op);
                     op.security_requirement("BearerToken")
-                        .input::<NamePathParam<TextureName>>()
                         .response::<200, Json<TextureRemovedResponse>>()
                 },
             )
@@ -166,6 +166,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Get,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Get.router(
                 ListTextures::handler,
@@ -195,29 +196,6 @@ impl ListTextures {
     ) -> Result<Json<TextureResponse>, TextureError> {
         Ok(Json(TextureService::list(&scope, &params).await?))
     }
-}
-
-resource_requests! {
-    SetTexture => |this, client| {
-        let SetTexture::V1(body) = this;
-        client.put(&format!("/textures/{}", body.name), this).await
-    },
-    GetTexture => |this, client| {
-        let GetTexture::V1(lookup) = this;
-        client.get(&format!("/textures/{}", lookup.key)).await
-    },
-    RemoveTexture => |this, client| {
-        let RemoveTexture::V1(removal) = this;
-        client.delete(&format!("/textures/{}", removal.name)).await
-    },
-    ListTextures => |this, client| {
-        let ListTextures::V1(listing) = this;
-        let path = QueryPath::new("/textures")
-            .param("limit", listing.filters.limit)
-            .param("offset", listing.filters.offset)
-            .finish();
-        client.get(&path).await
-    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, Kinded)]

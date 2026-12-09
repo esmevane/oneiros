@@ -22,6 +22,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Post,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Post.router(
                 EmergeAgent::handler,
@@ -70,6 +71,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Get,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Get.router(
                 StatusAgent::handler,
@@ -111,12 +113,13 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Delete,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Delete.router(
                 RecedeAgent::handler,
                 move |op| {
                     let op = docs.transform(op);
-                    op.security_requirement("BearerToken").input::<AgentPathParam<AgentName>>().response::<200, Json<RecededResponse>>()
+                    op.security_requirement("BearerToken").response::<200, Json<RecededResponse>>()
                 },
             )
         },
@@ -157,12 +160,13 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Post,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Post.router(
                 WakeAgent::handler,
                 move |op| {
                     let op = docs.transform(op);
-                    op.security_requirement("BearerToken").input::<AgentPathParam<AgentName>>().response::<200, Json<WakingResponse>>()
+                    op.security_requirement("BearerToken").response::<200, Json<WakingResponse>>()
                 },
             )
         },
@@ -205,12 +209,13 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Post,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Post.router(
                 DreamAgent::handler,
                 move |op| {
                     let op = docs.transform(op);
-                    op.security_requirement("BearerToken").input::<AgentPathParam<AgentName>>().response::<200, Json<DreamingResponse>>()
+                    op.security_requirement("BearerToken").response::<200, Json<DreamingResponse>>()
                 },
             )
         },
@@ -253,12 +258,13 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Post,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Post.router(
                 IntrospectAgent::handler,
                 move |op| {
                     let op = docs.transform(op);
-                    op.security_requirement("BearerToken").input::<AgentPathParam<AgentName>>().response::<200, Json<IntrospectingResponse>>()
+                    op.security_requirement("BearerToken").response::<200, Json<IntrospectingResponse>>()
                 },
             )
         },
@@ -301,12 +307,13 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Post,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Post.router(
                 ReflectAgent::handler,
                 move |op| {
                     let op = docs.transform(op);
-                    op.security_requirement("BearerToken").input::<AgentPathParam<AgentName>>().response::<200, Json<ReflectingResponse>>()
+                    op.security_requirement("BearerToken").response::<200, Json<ReflectingResponse>>()
                 },
             )
         },
@@ -349,12 +356,13 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Post,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Post.router(
                 SenseContent::handler,
                 move |op| {
                     let op = docs.transform(op);
-                    op.security_requirement("BearerToken").input::<AgentPathParam<AgentName>>().response::<200, Json<SleepingResponse>>()
+                    op.security_requirement("BearerToken").response::<200, Json<SleepingResponse>>()
                 },
             )
         },
@@ -399,12 +407,13 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Post,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Post.router(
                 SleepAgent::handler,
                 move |op| {
                     let op = docs.transform(op);
-                    op.security_requirement("BearerToken").input::<AgentPathParam<AgentName>>().response::<200, Json<SleepingResponse>>()
+                    op.security_requirement("BearerToken").response::<200, Json<SleepingResponse>>()
                 },
             )
         },
@@ -447,12 +456,13 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Get,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Get.router(
                 GuidebookAgent::handler,
                 move |op| {
                     let op = docs.transform(op);
-                    op.security_requirement("BearerToken").input::<AgentPathParam<AgentName>>().response::<200, Json<GuidebookResponse>>()
+                    op.security_requirement("BearerToken").response::<200, Json<GuidebookResponse>>()
                 },
             )
         },
@@ -480,97 +490,6 @@ impl GuidebookAgent {
             .await?,
         ))
     }
-}
-
-/// The dream route for `agent`, with any explicit overrides encoded as
-/// query parameters.
-pub(crate) fn dream_path(agent: &AgentName, overrides: &DreamOverrides) -> String {
-    QueryPath::new(format!("/continuity/{agent}/dream"))
-        .maybe_param("recent_window", overrides.recent_window)
-        .maybe_param("dream_depth", overrides.dream_depth)
-        .maybe_param("cognition_size", overrides.cognition_size)
-        .maybe_param("recollection_level", overrides.recollection_level.as_ref())
-        .maybe_param("recollection_size", overrides.recollection_size)
-        .maybe_param("experience_size", overrides.experience_size)
-        .finish()
-}
-
-resource_requests! {
-    WakeAgent => |this, client| {
-        let WakeAgent::V1(wake) = this;
-        client
-            .post(
-                &format!("/continuity/{agent}/wake", agent = wake.agent),
-                &serde_json::Value::Null,
-            )
-            .await
-    },
-    DreamAgent => |this, client| {
-        let DreamAgent::V1(dream) = this;
-        let path = dream_path(&dream.agent, &DreamOverrides::default());
-        client.post(&path, &serde_json::Value::Null).await
-    },
-    IntrospectAgent => |this, client| {
-        let IntrospectAgent::V1(introspecting) = this;
-        client
-            .post(
-                &format!(
-                    "/continuity/{agent}/introspect",
-                    agent = introspecting.agent
-                ),
-                &serde_json::Value::Null,
-            )
-            .await
-    },
-    ReflectAgent => |this, client| {
-        let ReflectAgent::V1(reflecting) = this;
-        client
-            .post(
-                &format!("/continuity/{agent}/reflect", agent = reflecting.agent),
-                &serde_json::Value::Null,
-            )
-            .await
-    },
-    SenseContent => |this, client| {
-        let SenseContent::V1(sense) = this;
-        client
-            .post(
-                &format!("/continuity/{agent}/sense", agent = sense.agent),
-                this,
-            )
-            .await
-    },
-    SleepAgent => |this, client| {
-        let SleepAgent::V1(sleeping) = this;
-        client
-            .post(
-                &format!("/continuity/{agent}/sleep", agent = sleeping.agent),
-                &serde_json::Value::Null,
-            )
-            .await
-    },
-    GuidebookAgent => |this, client| {
-        let GuidebookAgent::V1(lookup) = this;
-        client
-            .get(&format!(
-                "/continuity/{agent}/guidebook",
-                agent = lookup.agent
-            ))
-            .await
-    },
-    EmergeAgent => |this, client| {
-        client.post("/continuity", this).await
-    },
-    RecedeAgent => |this, client| {
-        let RecedeAgent::V1(receding) = this;
-        client
-            .delete(&format!("/continuity/{agent}", agent = receding.agent))
-            .await
-    },
-}
-
-resource_requests! {
-    StatusAgent => |client| { client.get("/continuity").await },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, Kinded)]

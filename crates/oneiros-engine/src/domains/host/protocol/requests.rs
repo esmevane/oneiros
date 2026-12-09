@@ -18,6 +18,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Post,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Post.router(
                 InitHost::handler,
@@ -51,12 +52,6 @@ impl InitHost {
             HostService::init(state.config(), state.databases(), state.mailbox(), &body).await?;
         Ok((StatusCode::CREATED, Json(response)))
     }
-}
-
-resource_requests! {
-    InitHost => |this, client| {
-        client.post("/host", this).await
-    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, Kinded)]

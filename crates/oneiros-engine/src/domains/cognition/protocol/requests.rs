@@ -22,6 +22,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Post,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Post.router(
                 AddCognition::handler,
@@ -57,7 +58,7 @@ impl AddCognition {
 versioned! {
     #[derive(JsonSchema)]
     #[annotation(ResourceMeta {
-        path: "/{id}",
+        path: "/{id=key}",
         summary: "Get a thought",
         description: "Retrieve the full content of a specific thought by ID.",
         content: include_str!("../features/skills/show.md"),
@@ -65,13 +66,13 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Get,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Get.router(
                 GetCognition::handler,
                 move |op| {
                     let op = docs.transform(op);
                     op.security_requirement("BearerToken")
-                        .input::<IdPathParam<CognitionId>>()
                         .response::<200, Json<CognitionDetailsResponse>>()
                 },
             )
@@ -108,6 +109,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Get,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Get.router(
                 ListCognitions::handler,
@@ -160,26 +162,6 @@ impl ListCognitions {
             ));
         }
         Ok(Json(CognitionService::list(&scope, &params).await?))
-    }
-}
-
-resource_requests! {
-    AddCognition => |this, client| { client.post("/cognitions", this).await },
-    GetCognition => |this, client| {
-        let GetCognition::V1(lookup) = this;
-        client.get(&format!("/cognitions/{}", lookup.key)).await
-    },
-    ListCognitions => |this, client| {
-        let ListCognitions::V1(listing) = this;
-        let path = QueryPath::new("/cognitions")
-            .maybe_param("agent", listing.agent.as_ref())
-            .maybe_param("texture", listing.texture.as_ref())
-            .maybe_param("query", listing.query.as_ref())
-            .maybe_param("lens", listing.lens.as_ref())
-            .param("limit", listing.filters.limit)
-            .param("offset", listing.filters.offset)
-            .finish();
-        client.get(&path).await
     }
 }
 

@@ -21,6 +21,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Post,
+        tier: ResourceTier::Host,
         build: |docs| {
             ResourceMethod::Post.router(
                 CreateTicket::handler,
@@ -60,7 +61,7 @@ impl CreateTicket {
 versioned! {
     #[derive(JsonSchema)]
     #[annotation(ResourceMeta {
-        path: "/{id}",
+        path: "/{id=key}",
         summary: "Show a ticket",
         description: "Retrieve the details of a specific project access ticket.",
         content: include_str!("../features/skills/list.md"),
@@ -68,12 +69,13 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Get,
+        tier: ResourceTier::Host,
         build: |docs| {
             ResourceMethod::Get.router(
                 GetTicket::handler,
                 move |op| {
                     let op = docs.transform(op);
-                    op.input::<IdPathParam<TicketId>>().response::<200, Json<TicketFoundResponse>>()
+                    op.response::<200, Json<TicketFoundResponse>>()
                 },
             )
         },
@@ -108,6 +110,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Post,
+        tier: ResourceTier::Host,
         build: |docs| {
             ResourceMethod::Post.router(
                 ValidateTicket::handler,
@@ -146,6 +149,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Get,
+        tier: ResourceTier::Host,
         build: |docs| {
             ResourceMethod::Get.router(
                 ListTickets::handler,
@@ -174,23 +178,6 @@ impl ListTickets {
     ) -> Result<Json<TicketResponse>, TicketError> {
         Ok(Json(TicketService::list(&scope, &params).await?))
     }
-}
-
-resource_requests! {
-    CreateTicket => |this, client| { client.host_tier().post("/tickets", this).await },
-    GetTicket => |this, client| {
-        let GetTicket::V1(lookup) = this;
-        client.host_tier().get(&format!("/tickets/{}", lookup.key)).await
-    },
-    ListTickets => |this, client| {
-        let ListTickets::V1(listing) = this;
-        let path = QueryPath::new("/tickets")
-            .param("limit", listing.filters.limit)
-            .param("offset", listing.filters.offset)
-            .finish();
-        client.host_tier().get(&path).await
-    },
-    ValidateTicket => |this, client| { client.host_tier().post("/tickets/validate", this).await },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, Kinded)]

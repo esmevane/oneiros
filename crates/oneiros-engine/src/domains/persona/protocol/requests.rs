@@ -22,13 +22,13 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Put,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Put.router(
                 SetPersona::handler,
                 move |op| {
                     let op = docs.transform(op);
                     op.security_requirement("BearerToken")
-                        .input::<NamePathParam<PersonaName>>()
                         .response::<200, Json<PersonaSetResponse>>()
                 },
             )
@@ -68,7 +68,7 @@ impl SetPersona {
 versioned! {
     #[derive(JsonSchema)]
     #[annotation(ResourceMeta {
-        path: "/{name}",
+        path: "/{name=key}",
         summary: "Get a persona",
         description: "Retrieve a single agent category by name.",
         content: include_str!("../features/skills/show.md"),
@@ -76,13 +76,13 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Get,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Get.router(
                 GetPersona::handler,
                 move |op| {
                     let op = docs.transform(op);
                     op.security_requirement("BearerToken")
-                        .input::<NamePathParam<PersonaName>>()
                         .response::<200, Json<PersonaDetailsResponse>>()
                 },
             )
@@ -118,13 +118,13 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Delete,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Delete.router(
                 RemovePersona::handler,
                 move |op| {
                     let op = docs.transform(op);
                     op.security_requirement("BearerToken")
-                        .input::<NamePathParam<PersonaName>>()
                         .response::<200, Json<PersonaRemovedResponse>>()
                 },
             )
@@ -166,6 +166,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Get,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Get.router(
                 ListPersonas::handler,
@@ -195,31 +196,6 @@ impl ListPersonas {
     ) -> Result<Json<PersonaResponse>, PersonaError> {
         Ok(Json(PersonaService::list(&scope, &params).await?))
     }
-}
-
-resource_requests! {
-    SetPersona => |this, client| {
-        let SetPersona::V1(body) = this;
-        client
-            .put(&format!("/personas/{name}", name = body.name), this)
-            .await
-    },
-    GetPersona => |this, client| {
-        let GetPersona::V1(lookup) = this;
-        client.get(&format!("/personas/{}", lookup.key)).await
-    },
-    RemovePersona => |this, client| {
-        let RemovePersona::V1(removal) = this;
-        client.delete(&format!("/personas/{}", removal.name)).await
-    },
-    ListPersonas => |this, client| {
-        let ListPersonas::V1(listing) = this;
-        let path = QueryPath::new("/personas")
-            .param("limit", listing.filters.limit)
-            .param("offset", listing.filters.offset)
-            .finish();
-        client.get(&path).await
-    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, Kinded)]

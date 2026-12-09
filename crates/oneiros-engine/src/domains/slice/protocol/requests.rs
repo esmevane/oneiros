@@ -18,6 +18,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Post,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Post.router(
                 CreateSlice::handler,
@@ -73,6 +74,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Get,
+        tier: ResourceTier::Host,
         build: |docs| {
             ResourceMethod::Get.router(
                 ListSlices::handler,
@@ -106,6 +108,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Delete,
+        tier: ResourceTier::Host,
         build: |docs| {
             ResourceMethod::Delete.router(
                 DeleteSlice::handler,
@@ -146,6 +149,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Post,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Post.router(
                 DiffSlice::handler,
@@ -190,19 +194,6 @@ impl DiffSlice {
             .await?,
         ))
     }
-}
-
-resource_requests! {
-    CreateSlice => |this, client| { client.post("/slices", this).await },
-    DeleteSlice => |this, client| {
-        let DeleteSlice::V1(req) = this;
-        client.host_tier().delete(&format!("/slices/{}", req.name)).await
-    },
-    DiffSlice => |this, client| { client.post("/slices/diff", this).await },
-}
-
-resource_requests! {
-    ListSlices => |client| { client.host_tier().get("/slices").await },
 }
 
 #[allow(dead_code)]

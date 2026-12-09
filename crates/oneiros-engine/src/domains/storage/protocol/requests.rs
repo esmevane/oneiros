@@ -23,6 +23,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Post,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Post.router(
                 UploadStorage::handler,
@@ -57,7 +58,7 @@ impl UploadStorage {
 versioned! {
     #[derive(JsonSchema)]
     #[annotation(ResourceMeta {
-        path: "/{ref_key}",
+        path: "/{ref_key=key}",
         summary: "Show a file",
         description: "Retrieve metadata and content for a specific archived blob.",
         content: include_str!("../features/skills/show.md"),
@@ -65,13 +66,13 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Get,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Get.router(
                 GetStorage::handler,
                 move |op| {
                     let op = docs.transform(op);
                     op.security_requirement("BearerToken")
-                        .input::<RefKeyPathParam<StorageKey>>()
                         .response::<200, Json<StorageDetailsResponse>>()
                 },
             )
@@ -108,6 +109,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Get,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Get.router(
                 ListStorage::handler,
@@ -141,7 +143,7 @@ impl ListStorage {
 versioned! {
     #[derive(JsonSchema)]
     #[annotation(ResourceMeta {
-        path: "/{ref_key}",
+        path: "/{ref_key=key}",
         summary: "Remove a file",
         description: "Delete a blob from the project's archive.",
         content: include_str!("../features/skills/remove.md"),
@@ -149,13 +151,13 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Delete,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Delete.router(
                 RemoveStorage::handler,
                 move |op| {
                     let op = docs.transform(op);
                     op.security_requirement("BearerToken")
-                        .input::<RefKeyPathParam<StorageKey>>()
                         .response::<200, Json<StorageRemovedResponse>>()
                 },
             )
@@ -217,6 +219,9 @@ pub(crate) async fn content(
     ))
 }
 
+// `{ref_key=key}` carries `StorageRef::encode(key)` (or a `ref:` token),
+// which the handlers decode themselves, not the `key` field as written —
+// so these fill the path by hand.
 resource_requests! {
     GetStorage => |this, client| {
         let GetStorage::V1(lookup) = this;
@@ -230,17 +235,6 @@ resource_requests! {
         let RemoveStorage::V1(removal) = this;
         let ref_key = StorageRef::encode(&removal.key);
         client.delete(&format!("/storage/{ref_key}")).await
-    },
-    UploadStorage => |this, client| {
-        client.post("/storage", this).await
-    },
-    ListStorage => |this, client| {
-        let ListStorage::V1(listing) = this;
-        let path = QueryPath::new("/storage")
-            .param("limit", listing.filters.limit)
-            .param("offset", listing.filters.offset)
-            .finish();
-        client.get(&path).await
     },
 }
 
@@ -271,7 +265,12 @@ resource_root! {
     StorageRequest => {
         label: "storage",
         purpose: "Archive and retrieve files",
-        operations: [UploadStorage, GetStorage, ListStorage, RemoveStorage],
+        operations: [
+            UploadStorage,
+            #[custom_client] GetStorage,
+            ListStorage,
+            #[custom_client] RemoveStorage,
+        ],
     }
 }
 

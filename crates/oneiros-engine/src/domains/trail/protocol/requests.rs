@@ -18,6 +18,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Get,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Get.router(
                 TrailOf::handler,
@@ -51,7 +52,7 @@ impl TrailOf {
 versioned! {
     #[derive(JsonSchema)]
     #[annotation(ResourceMeta {
-        path: "/from/{event_id}",
+        path: "/from/{event_id=event}",
         summary: "Entities emitted by an event",
         description: "Return the entity refs that this event emitted.",
         content: include_str!("../features/skills/from.md"),
@@ -59,6 +60,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Get,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Get.router(
                 TrailFrom::handler,
@@ -85,17 +87,6 @@ impl TrailFrom {
     ) -> Result<Json<TrailResponse>, TrailError> {
         Ok(Json(TrailService::from(&scope, event_id).await?))
     }
-}
-
-resource_requests! {
-    TrailOf => |this, client| {
-        let TrailOf::V1(of) = this;
-        client.get(&format!("/trail/of/{}", of.r#ref)).await
-    },
-    TrailFrom => |this, client| {
-        let TrailFrom::V1(from) = this;
-        client.get(&format!("/trail/from/{}", from.event)).await
-    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, Kinded)]

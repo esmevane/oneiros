@@ -22,6 +22,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Post,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Post.router(
                 AddMemory::handler,
@@ -57,7 +58,7 @@ impl AddMemory {
 versioned! {
     #[derive(JsonSchema)]
     #[annotation(ResourceMeta {
-        path: "/{id}",
+        path: "/{id=key}",
         summary: "Get a memory",
         description: "Retrieve the full content of a specific memory by ID.",
         content: include_str!("../features/skills/show.md"),
@@ -65,13 +66,13 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Get,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Get.router(
                 GetMemory::handler,
                 move |op| {
                     let op = docs.transform(op);
                     op.security_requirement("BearerToken")
-                        .input::<IdPathParam<MemoryId>>()
                         .response::<200, Json<MemoryDetailsResponse>>()
                 },
             )
@@ -107,6 +108,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Get,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Get.router(
                 ListMemories::handler,
@@ -160,28 +162,6 @@ impl ListMemories {
         }
         Ok(Json(MemoryService::list(&scope, &params).await?))
     }
-}
-
-resource_requests! {
-    AddMemory => |this, client| {
-        client.post("/memories", this).await
-    },
-    GetMemory => |this, client| {
-        let GetMemory::V1(lookup) = this;
-        client.get(&format!("/memories/{}", lookup.key)).await
-    },
-    ListMemories => |this, client| {
-        let ListMemories::V1(listing) = this;
-        let path = QueryPath::new("/memories")
-            .maybe_param("agent", listing.agent.as_ref())
-            .maybe_param("level", listing.level.as_ref())
-            .maybe_param("query", listing.query.as_ref())
-            .maybe_param("lens", listing.lens.as_ref())
-            .param("limit", listing.filters.limit)
-            .param("offset", listing.filters.offset)
-            .finish();
-        client.get(&path).await
-    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, Kinded)]

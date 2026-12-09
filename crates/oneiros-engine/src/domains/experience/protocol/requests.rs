@@ -22,6 +22,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Post,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Post.router(
                 CreateExperience::handler,
@@ -57,7 +58,7 @@ impl CreateExperience {
 versioned! {
     #[derive(JsonSchema)]
     #[annotation(ResourceMeta {
-        path: "/{id}",
+        path: "/{id=key}",
         summary: "Get an experience",
         description: "Retrieve the full record of a specific marked moment by ID.",
         content: include_str!("../features/skills/show.md"),
@@ -65,13 +66,13 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Get,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Get.router(
                 GetExperience::handler,
                 move |op| {
                     let op = docs.transform(op);
                     op.security_requirement("BearerToken")
-                        .input::<IdPathParam<ExperienceId>>()
                         .response::<200, Json<ExperienceDetailsResponse>>()
                 },
             )
@@ -108,6 +109,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Get,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Get.router(
                 ListExperiences::handler,
@@ -175,13 +177,13 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Put,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Put.router(
                 UpdateExperienceDescription::handler,
                 move |op| {
                     let op = docs.transform(op);
                     op.security_requirement("BearerToken")
-                        .input::<IdPathParam<ExperienceId>>()
                         .response::<200, Json<ExperienceUpdatedResponse>>()
                 },
             )
@@ -230,13 +232,13 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Put,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Put.router(
                 UpdateExperienceSensation::handler,
                 move |op| {
                     let op = docs.transform(op);
                     op.security_requirement("BearerToken")
-                        .input::<IdPathParam<ExperienceId>>()
                         .response::<200, Json<ExperienceUpdatedResponse>>()
                 },
             )
@@ -272,40 +274,6 @@ impl UpdateExperienceSensation {
             .await?,
         ))
     }
-}
-
-resource_requests! {
-    CreateExperience => |this, client| {
-        client.post("/experiences", this).await
-    },
-    GetExperience => |this, client| {
-        let GetExperience::V1(lookup) = this;
-        client.get(&format!("/experiences/{}", lookup.key)).await
-    },
-    ListExperiences => |this, client| {
-        let ListExperiences::V1(listing) = this;
-        let path = QueryPath::new("/experiences")
-            .maybe_param("agent", listing.agent.as_ref())
-            .maybe_param("sensation", listing.sensation.as_ref())
-            .maybe_param("query", listing.query.as_ref())
-            .maybe_param("lens", listing.lens.as_ref())
-            .param("limit", listing.filters.limit)
-            .param("offset", listing.filters.offset)
-            .finish();
-        client.get(&path).await
-    },
-    UpdateExperienceDescription => |this, client| {
-        let UpdateExperienceDescription::V1(update) = this;
-        client
-            .put(&format!("/experiences/{}/description", update.id), this)
-            .await
-    },
-    UpdateExperienceSensation => |this, client| {
-        let UpdateExperienceSensation::V1(update) = this;
-        client
-            .put(&format!("/experiences/{}/sensation", update.id), this)
-            .await
-    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, Kinded)]

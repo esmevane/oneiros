@@ -22,6 +22,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Post,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Post.router(
                 CreateAgent::handler,
@@ -62,7 +63,7 @@ impl CreateAgent {
 versioned! {
     #[derive(JsonSchema)]
     #[annotation(ResourceMeta {
-        path: "/{name}",
+        path: "/{name=key}",
         summary: "Get an agent",
         description: "Look up a specific cognitive agent by name or ID.",
         content: include_str!("../features/skills/show.md"),
@@ -70,13 +71,13 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Get,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Get.router(
                 GetAgent::handler,
                 move |op| {
                     let op = docs.transform(op);
                     op.security_requirement("BearerToken")
-                        .input::<NamePathParam<AgentName>>()
                         .response::<200, Json<AgentDetailsResponse>>()
                 },
             )
@@ -112,6 +113,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Get,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Get.router(
                 ListAgents::handler,
@@ -177,13 +179,13 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Put,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Put.router(
                 UpdateAgent::handler,
                 move |op| {
                     let op = docs.transform(op);
                     op.security_requirement("BearerToken")
-                        .input::<NamePathParam<AgentName>>()
                         .response::<200, Json<AgentUpdatedResponse>>()
                 },
             )
@@ -226,13 +228,13 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Delete,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Delete.router(
                 RemoveAgent::handler,
                 move |op| {
                     let op = docs.transform(op);
                     op.security_requirement("BearerToken")
-                        .input::<NamePathParam<AgentName>>()
                         .response::<200, Json<AgentRemovedResponse>>()
                 },
             )
@@ -260,34 +262,6 @@ impl RemoveAgent {
             )
             .await?,
         ))
-    }
-}
-
-resource_requests! {
-    CreateAgent => |this, client| { client.post("/agents", this).await },
-    GetAgent => |this, client| {
-        let GetAgent::V1(lookup) = this;
-        client.get(&format!("/agents/{}", lookup.key)).await
-    },
-    ListAgents => |this, client| {
-        let ListAgents::V1(listing) = this;
-        let path = QueryPath::new("/agents")
-            .maybe_param("query", listing.query.as_ref())
-            .maybe_param("lens", listing.lens.as_ref())
-            .param("limit", listing.filters.limit)
-            .param("offset", listing.filters.offset)
-            .finish();
-        client.get(&path).await
-    },
-    UpdateAgent => |this, client| {
-        let UpdateAgent::V1(body) = this;
-        client
-            .put(&format!("/agents/{name}", name = body.name), this)
-            .await
-    },
-    RemoveAgent => |this, client| {
-        let RemoveAgent::V1(removal) = this;
-        client.delete(&format!("/agents/{}", removal.name)).await
     }
 }
 

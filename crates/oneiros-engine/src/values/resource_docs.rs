@@ -11,6 +11,7 @@ pub(crate) struct ResourceDocs {
     pub(crate) summary: Description,
     #[builder(into)]
     pub(crate) description: Description,
+    pub(crate) path_docs: PathDocs,
 }
 
 impl ResourceDocs {
@@ -22,5 +23,6 @@ impl ResourceDocs {
             .tag(self.tag.name.as_str())
             .summary(self.summary.as_str())
             .description(self.description.as_str())
+            .with(self.path_docs)
     }
 }

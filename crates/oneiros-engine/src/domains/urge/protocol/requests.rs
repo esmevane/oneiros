@@ -22,13 +22,13 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Put,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Put.router(
                 SetUrge::handler,
                 move |op| {
                     let op = docs.transform(op);
                     op.security_requirement("BearerToken")
-                        .input::<NamePathParam<UrgeName>>()
                         .response::<200, Json<UrgeSetResponse>>()
                 },
             )
@@ -68,7 +68,7 @@ impl SetUrge {
 versioned! {
     #[derive(JsonSchema)]
     #[annotation(ResourceMeta {
-        path: "/{name}",
+        path: "/{name=key}",
         summary: "Show a urge",
         description: "Retrieve a single quality of cognitive drive by name.",
         content: include_str!("../features/skills/show.md"),
@@ -76,13 +76,13 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Get,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Get.router(
                 GetUrge::handler,
                 move |op| {
                     let op = docs.transform(op);
                     op.security_requirement("BearerToken")
-                        .input::<NamePathParam<UrgeName>>()
                         .response::<200, Json<UrgeDetailsResponse>>()
                 },
             )
@@ -118,13 +118,13 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Delete,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Delete.router(
                 RemoveUrge::handler,
                 move |op| {
                     let op = docs.transform(op);
                     op.security_requirement("BearerToken")
-                        .input::<NamePathParam<UrgeName>>()
                         .response::<200, Json<UrgeRemovedResponse>>()
                 },
             )
@@ -166,6 +166,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Get,
+        tier: ResourceTier::Project,
         build: |docs| {
             ResourceMethod::Get.router(
                 ListUrges::handler,
@@ -195,29 +196,6 @@ impl ListUrges {
     ) -> Result<Json<UrgeResponse>, UrgeError> {
         Ok(Json(UrgeService::list(&scope, &params).await?))
     }
-}
-
-resource_requests! {
-    SetUrge => |this, client| {
-        let SetUrge::V1(body) = this;
-        client.put(&format!("/urges/{}", body.name), this).await
-    },
-    GetUrge => |this, client| {
-        let GetUrge::V1(lookup) = this;
-        client.get(&format!("/urges/{}", lookup.key)).await
-    },
-    RemoveUrge => |this, client| {
-        let RemoveUrge::V1(removal) = this;
-        client.delete(&format!("/urges/{}", removal.name)).await
-    },
-    ListUrges => |this, client| {
-        let ListUrges::V1(listing) = this;
-        let path = QueryPath::new("/urges")
-            .param("limit", listing.filters.limit)
-            .param("offset", listing.filters.offset)
-            .finish();
-        client.get(&path).await
-    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, Kinded)]

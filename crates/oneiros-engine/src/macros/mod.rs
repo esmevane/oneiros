@@ -14,6 +14,7 @@ pub(crate) use resource_id::resource_id;
 pub(crate) use resource_name::resource_name;
 pub(crate) use resource_op_error::resource_op_error;
 pub(crate) use resource_requests::resource_requests;
+pub(crate) use resource_root::__resource_client;
 pub(crate) use resource_root::resource_root;
 pub(crate) use upcast_versions::upcast_versions;
 pub(crate) use versioned::__versioned_if_args;

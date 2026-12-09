@@ -22,6 +22,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Post,
+        tier: ResourceTier::Host,
         build: |docs| {
             ResourceMethod::Post.router(
                 AddPeer::handler,
@@ -57,7 +58,7 @@ impl AddPeer {
 versioned! {
     #[derive(JsonSchema)]
     #[annotation(ResourceMeta {
-        path: "/{id}",
+        path: "/{id=key}",
         summary: "Get a peer",
         description: "Look up the connection details for a specific peer.",
         content: include_str!("../features/skills/get.md"),
@@ -65,12 +66,13 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Get,
+        tier: ResourceTier::Host,
         build: |docs| {
             ResourceMethod::Get.router(
                 GetPeer::handler,
                 move |op| {
                     let op = docs.transform(op);
-                    op.security_requirement("BearerToken").input::<IdPathParam<PeerId>>().response::<200, Json<PeerFoundResponse>>()
+                    op.security_requirement("BearerToken").response::<200, Json<PeerFoundResponse>>()
                 },
             )
         },
@@ -97,7 +99,7 @@ impl GetPeer {
 versioned! {
     #[derive(JsonSchema)]
     #[annotation(ResourceMeta {
-        path: "/{id}",
+        path: "/{id=key}",
         summary: "Remove a peer",
         description: "Deregister a peer host.",
         content: include_str!("../features/skills/remove.md"),
@@ -105,6 +107,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Delete,
+        tier: ResourceTier::Host,
         build: |docs| {
             ResourceMethod::Delete.router(
                 RemovePeer::handler,
@@ -151,6 +154,7 @@ versioned! {
     })]
     #[annotation(ResourceHandler {
         method: ResourceMethod::Get,
+        tier: ResourceTier::Host,
         build: |docs| {
             ResourceMethod::Get.router(
                 ListPeers::handler,
@@ -179,28 +183,6 @@ impl ListPeers {
     ) -> Result<Json<PeerResponse>, PeerError> {
         Ok(Json(PeerService::list(&scope, &params).await?))
     }
-}
-
-resource_requests! {
-    AddPeer => |this, client| {
-        client.host_tier().post("/peers", this).await
-    },
-    GetPeer => |this, client| {
-        let GetPeer::V1(lookup) = this;
-        client.host_tier().get(&format!("/peers/{}", lookup.key)).await
-    },
-    RemovePeer => |this, client| {
-        let RemovePeer::V1(removal) = this;
-        client.host_tier().delete(&format!("/peers/{}", removal.key)).await
-    },
-    ListPeers => |this, client| {
-        let ListPeers::V1(listing) = this;
-        let path = QueryPath::new("/peers")
-            .param("limit", listing.filters.limit)
-            .param("offset", listing.filters.offset)
-            .finish();
-        client.host_tier().get(&path).await
-    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, Kinded)]

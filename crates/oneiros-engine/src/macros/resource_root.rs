@@ -4,6 +4,15 @@
 /// `Annotated<ResourceHandler>` impls — the data comes from
 /// `#[annotation(...)]` on the leaf structs, not from macro arguments.
 ///
+/// Every leaf in `operations` also gets a `ResourceRoute` impl, linking the
+/// request type to its method, tier, and full URL template under this
+/// root; its path parameters are documented from that template; and its
+/// `ClientRequest` is derived from that route (see [`RouteCall`]). Mark a
+/// leaf `#[custom_client]` to write its `ClientRequest` by hand instead,
+/// with `resource_requests!`, when its wire shape isn't its own fields.
+///
+/// [`RouteCall`]: crate::RouteCall
+///
 /// Variants not listed in `operations` get `None` — they're CLI-only or
 /// internal operations without HTTP routes or skills.
 ///
@@ -15,6 +24,15 @@
 ///         label: "actors",
 ///         purpose: "Manage actors within a tenant",
 ///         operations: [CreateActor, GetActor, ListActors],
+///     }
+/// }
+///
+/// // For requests whose client is written by hand:
+/// resource_root! {
+///     StorageRequest => {
+///         label: "storage",
+///         purpose: "Archive artifacts",
+///         operations: [UploadStorage, #[custom_client] GetStorage],
 ///     }
 /// }
 ///
@@ -33,7 +51,7 @@ macro_rules! resource_root {
         $root:ident => {
             label: $label:literal,
             purpose: $purpose:literal,
-            operations: [ $( $leaf:ident ),* $(,)? ]
+            operations: [ $( $(#[$client:ident])? $leaf:ident ),* $(,)? ]
             $(, skills: [ $( $skill_leaf:ident ),* $(,)? ] )?
             $(, prefix: $prefix:literal)?
             $(,)?
@@ -68,8 +86,57 @@ macro_rules! resource_root {
                     _ => None,
                 }
             }
+
+            fn path_docs_for(kind: <Self as kinded::Kinded>::Kind) -> Option<$crate::PathDocs> {
+                #[allow(unreachable_patterns)]
+                match kind {
+                    $(
+                        <$root as kinded::Kinded>::Kind::$leaf => Some($crate::document_path::<$leaf>),
+                    )*
+                    _ => None,
+                }
+            }
         }
+
+        $(
+            impl $crate::ResourceRoute for $leaf {
+                fn method() -> $crate::ResourceMethod {
+                    <$leaf as noteworthy::Annotated<$crate::ResourceHandler>>::data().method
+                }
+
+                fn tier() -> $crate::ResourceTier {
+                    <$leaf as noteworthy::Annotated<$crate::ResourceHandler>>::data().tier
+                }
+
+                fn template() -> $crate::RouteTemplate {
+                    <$root as $crate::ResourceRoot>::template(
+                        <$leaf as noteworthy::Annotated<$crate::ResourceMeta>>::data().path,
+                    )
+                }
+            }
+
+            $crate::macros::__resource_client!($leaf $(, $client)?);
+        )*
     };
 }
 
+/// Internal helper for `resource_root!`: derive a leaf's `ClientRequest`
+/// from its route, unless it's marked `#[custom_client]`.
+macro_rules! __resource_client {
+    ($leaf:ident) => {
+        impl $crate::ClientRequest for $leaf {
+            type Error = $crate::ClientError;
+
+            async fn execute_request(
+                &self,
+                client: &$crate::Client,
+            ) -> Result<Vec<u8>, Self::Error> {
+                $crate::RouteCall::of(self)?.send(client).await
+            }
+        }
+    };
+    ($leaf:ident, custom_client) => {};
+}
+
+pub(crate) use __resource_client;
 pub(crate) use resource_root;
