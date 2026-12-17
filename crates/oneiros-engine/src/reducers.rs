@@ -53,18 +53,6 @@ impl<T: Clone + Default> ReducerPipeline<T> {
 }
 
 impl ReducerPipeline<ProjectCanon> {
-    pub(crate) fn project_with_state(initial: ProjectCanon) -> Result<Self, EventError> {
-        let pipeline = Self::project();
-        {
-            let mut guard = pipeline
-                .state
-                .lock()
-                .map_err(|e| EventError::Lock(e.to_string()))?;
-            *guard = initial;
-        }
-        Ok(pipeline)
-    }
-
     pub(crate) fn project() -> Self {
         Self::new(vec![
             AgentState::reducer(),

@@ -67,32 +67,6 @@ impl FollowService {
             .await?)
     }
 
-    /// Advance the checkpoint on a follow after a successful collect.
-    /// Emits `BookmarkCollected`. Used by `BookmarkService::collect`.
-    pub(crate) async fn advance(
-        scope: &Scope<AtHost>,
-        mailbox: &Mailbox,
-        follow_id: FollowId,
-        checkpoint: Checkpoint,
-        events_received: u64,
-    ) -> Result<(), FollowError> {
-        let new_event = NewEvent::builder()
-            .data(Events::Bookmark(BookmarkEvents::BookmarkCollected(
-                BookmarkCollected::builder_v1()
-                    .follow_id(follow_id)
-                    .checkpoint(checkpoint)
-                    .events_received(events_received)
-                    .build()
-                    .into(),
-            )))
-            .build();
-
-        mailbox.tell(scope.append(new_event.clone()));
-        scope.ensure_persisted(&new_event).await?;
-
-        Ok(())
-    }
-
     /// Remove a follow. Emits `BookmarkUnfollowed`. Used by
     /// `BookmarkService::unfollow`.
     pub(crate) async fn remove(

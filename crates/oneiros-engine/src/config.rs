@@ -382,14 +382,10 @@ impl Config {
     }
 
     /// Path to the bookmark's projection database.
+    #[cfg(test)]
     pub(crate) fn bookmark_db_path(&self) -> PathBuf {
         self.platform()
             .bookmark_db_path(&self.project, &self.bookmark)
-    }
-
-    /// Directory containing all bookmark databases for this project.
-    pub(crate) fn bookmarks_dir(&self) -> PathBuf {
-        self.platform().bookmarks_dir(&self.project)
     }
 
     /// Open the bookmark DB as base with the events DB ATTACHed.

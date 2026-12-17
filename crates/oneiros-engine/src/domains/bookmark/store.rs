@@ -60,6 +60,19 @@ impl<'a> BookmarkStore<'a> {
         Ok(())
     }
 
+    pub(crate) fn id(
+        &self,
+        project: &ProjectName,
+        name: &BookmarkName,
+    ) -> Result<BookmarkId, DbError> {
+        let id = self.db.query_row(
+            "SELECT id FROM bookmarks WHERE project=?1 AND name=?2",
+            rusqlite::params![project.as_str(), name.as_str()],
+            |r| r.get::<_, String>(0),
+        )?;
+        id.parse().map_err(|_| DbError::NotFound)
+    }
+
     pub(crate) fn reset(&self) -> Result<(), EventError> {
         self.db.execute_batch("DELETE FROM bookmarks")?;
         Ok(())

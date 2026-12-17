@@ -62,6 +62,7 @@ pub(crate) enum DoctorCheck {
     Initialized,
     NotInitialized,
     DatabaseOk(DatabaseLabel),
+    BookmarkMismatch(BookmarkName),
     EventLogReady(LogEventCount),
     ProjectExists(ProjectName),
     ProjectMissing(ProjectName),

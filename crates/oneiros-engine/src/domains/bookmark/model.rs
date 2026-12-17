@@ -28,3 +28,72 @@ impl BookmarkName {
         Self::new("main")
     }
 }
+
+/// A resolved, immutable cut. Serialize IDs in stable order for host history.
+#[derive(Default, Debug, Clone, Deserialize, JsonSchema)]
+#[serde(transparent)]
+pub(crate) struct EventSet(pub(crate) std::collections::HashSet<EventId>);
+
+impl EventSet {
+    pub(crate) fn ordered(&self) -> Vec<EventId> {
+        let mut ids: Vec<_> = self.0.iter().copied().collect();
+        ids.sort_by_key(|id| id.to_string());
+        ids
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum ForkScope {
+    Full(EventSet),
+    Selected(EventSet),
+    Legacy,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum MergeCut {
+    Added(EventSet),
+    Legacy,
+}
+impl Serialize for EventSet {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.ordered().serialize(serializer)
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum CollectionSource {
+    Follow(FollowId),
+    Peer {
+        peer: PeerName,
+        bookmark: BookmarkName,
+    },
+    Submission(PeerKey),
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum CollectionReceipt {
+    Legacy(FollowId),
+    Received {
+        project: ProjectName,
+        bookmark: BookmarkName,
+        source: CollectionSource,
+        events: EventSet,
+    },
+}
+
+impl CollectionReceipt {
+    pub(crate) fn follow(&self) -> Option<FollowId> {
+        match self {
+            Self::Legacy(id)
+            | Self::Received {
+                source: CollectionSource::Follow(id),
+                ..
+            } => Some(*id),
+            Self::Received { .. } => None,
+        }
+    }
+}

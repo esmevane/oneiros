@@ -146,6 +146,7 @@ pub(crate) struct ProjectInfra {
 
 #[derive(Clone)]
 pub(crate) struct BookmarkInfra {
+    pub(crate) id: BookmarkId,
     pub(crate) name: BookmarkName,
 }
 
@@ -396,7 +397,8 @@ impl ComposeScope {
                     continue;
                 }
             }
-            bookmarks.insert(name.clone(), Arc::new(BookmarkInfra { name }));
+            let id = BookmarkStore::new(&conn).id(&project.name, &name)?;
+            bookmarks.insert(name.clone(), Arc::new(BookmarkInfra { id, name }));
         }
 
         Ok(ProjectInfra {
@@ -449,7 +451,7 @@ mod tests {
         conn.execute(
             "INSERT OR REPLACE INTO bookmarks (id, project, name, created_at) VALUES (?1, ?2, ?3, ?4)",
             rusqlite::params![
-                format!("bookmark-{project}-{name}"),
+                BookmarkId::new().to_string(),
                 project,
                 name,
                 "2026-04-28T00:00:00"

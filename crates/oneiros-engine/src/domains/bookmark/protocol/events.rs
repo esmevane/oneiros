@@ -66,6 +66,11 @@ versioned! {
 
 versioned! {
     pub(crate) enum BookmarkForked {
+        V2 => {
+            #[serde(flatten)] pub(crate) bookmark: Bookmark,
+            pub(crate) from: BookmarkName,
+            pub(crate) scope: ForkScope,
+        },
         V1 => {
             #[serde(flatten)] pub(crate) bookmark: Bookmark,
             pub(crate) from: BookmarkName,
@@ -84,6 +89,12 @@ versioned! {
 
 versioned! {
     pub(crate) enum BookmarkMerged {
+        V2 => {
+            #[serde(alias = "brain")] pub(crate) project: ProjectName,
+            pub(crate) source: BookmarkName,
+            pub(crate) target: BookmarkName,
+            pub(crate) cut: MergeCut,
+        },
         V1 => {
             #[serde(alias = "brain")] pub(crate) project: ProjectName,
             pub(crate) source: BookmarkName,
@@ -118,6 +129,10 @@ versioned! {
 
 versioned! {
     pub(crate) enum BookmarkCollected {
+        V2 => {
+            pub(crate) receipt: CollectionReceipt,
+            pub(crate) checkpoint: Checkpoint,
+        },
         V1 => {
             pub(crate) follow_id: FollowId,
             pub(crate) checkpoint: Checkpoint,
@@ -241,5 +256,62 @@ mod tests {
         };
         assert_eq!(switched.project.as_str(), "legacy-project");
         assert_eq!(switched.name.as_str(), "main");
+    }
+}
+
+impl TryFrom<BookmarkForkedV1> for BookmarkForkedV2 {
+    type Error = UpcastError;
+    fn try_from(old: BookmarkForkedV1) -> Result<Self, Self::Error> {
+        Ok(Self {
+            bookmark: old.bookmark,
+            from: old.from,
+            scope: ForkScope::Legacy,
+        })
+    }
+}
+
+impl TryFrom<BookmarkMergedV1> for BookmarkMergedV2 {
+    type Error = UpcastError;
+    fn try_from(old: BookmarkMergedV1) -> Result<Self, Self::Error> {
+        Ok(Self {
+            project: old.project,
+            source: old.source,
+            target: old.target,
+            cut: MergeCut::Legacy,
+        })
+    }
+}
+
+#[cfg(test)]
+mod membership_tests {
+    use super::*;
+
+    #[test]
+    fn empty_selection_survives_host_event_round_trip() {
+        let fork = BookmarkForked::builder_v2()
+            .bookmark(
+                Bookmark::builder()
+                    .project(ProjectName::new("test"))
+                    .name(BookmarkName::new("alt"))
+                    .build(),
+            )
+            .from(BookmarkName::main())
+            .scope(ForkScope::Selected(EventSet::default()))
+            .build();
+        let encoded = serde_json::to_vec(&BookmarkForked::V2(fork)).unwrap();
+        let decoded: BookmarkForked = serde_json::from_slice(&encoded).unwrap();
+        assert!(
+            matches!(decoded.current().unwrap().scope, ForkScope::Selected(ids) if ids.0.is_empty())
+        );
+    }
+}
+
+impl TryFrom<BookmarkCollectedV1> for BookmarkCollectedV2 {
+    type Error = UpcastError;
+    fn try_from(old: BookmarkCollectedV1) -> Result<Self, Self::Error> {
+        Ok(Self {
+            receipt: CollectionReceipt::Legacy(old.follow_id),
+            checkpoint: old.checkpoint,
+        })
     }
 }

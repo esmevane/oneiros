@@ -32,16 +32,7 @@ impl<T: Clone + Default> Projections<T> {
     /// Apply a single event through all frames in order.
     #[tracing::instrument(skip_all, fields(event_type = event.data.event_type(), sequence = event.sequence), err(Display))]
     pub(crate) fn apply(&self, db: &DbHandle, event: &StoredEvent) -> Result<(), EventError> {
-        for frame_set in &self.frames {
-            for frame_item in &frame_set.contents {
-                for projection in &frame_item.projections {
-                    let _span =
-                        tracing::trace_span!("projection.apply", name = projection.name).entered();
-                    (projection.apply)(db, event)?;
-                }
-            }
-        }
-
+        self.apply_frames(db, event)?;
         if let Event::Known(data) = &event.data {
             self.reducers.apply(data)?;
         }
@@ -50,13 +41,7 @@ impl<T: Clone + Default> Projections<T> {
     }
 
     /// Apply a single event through SQLite frame projections only.
-    /// Skips the reducer — used during bookmark switch when only
-    /// SQLite needs rebuilding.
-    pub(crate) fn apply_frames(
-        &self,
-        db: &DbHandle,
-        event: &StoredEvent,
-    ) -> Result<(), EventError> {
+    fn apply_frames(&self, db: &DbHandle, event: &StoredEvent) -> Result<(), EventError> {
         for frame_set in &self.frames {
             for frame_item in &frame_set.contents {
                 for projection in &frame_item.projections {
@@ -85,50 +70,29 @@ impl<T: Clone + Default> Projections<T> {
 
         Ok(())
     }
-
-    /// Replay all events through frames and reducers.
-    #[tracing::instrument(skip_all, err(Display))]
-    pub(crate) fn replay(&self, db: &DbHandle, log: &EventLog) -> Result<usize, EventError> {
-        let events = log.load_all()?;
-
-        self.reset(db)?;
-
-        db.execute_batch("BEGIN")?;
-
-        let result = (|| -> Result<(), EventError> {
-            for event in &events {
-                self.apply_frames(db, event)?;
-                if let Event::Known(data) = &event.data {
-                    self.reducers.apply(data)?;
-                }
-            }
-            Ok(())
-        })();
-
-        match result {
-            Ok(()) => db.execute_batch("commit")?,
-            Err(e) => {
-                let _ = db.execute_batch("rollback");
-                return Err(e);
-            }
-        }
-
-        tracing::info!(replayed = events.len(), "projections replay complete");
-        Ok(events.len())
-    }
 }
 
 impl Projections<ProjectCanon> {
-    /// Apply a single event — projections, reducer, then sync
-    /// reducer-computed pressures to SQLite.
+    /// Record precisely which inputs made it through the projection transaction.
+    fn record_applied(db: &DbHandle, id: EventId) -> Result<bool, EventError> {
+        Ok(db.execute(
+            "INSERT OR IGNORE INTO projected_events(id) VALUES (?1)",
+            [id.to_string()],
+        )? == 1)
+    }
+
     pub(crate) fn apply_project(
         &self,
         db: &DbHandle,
         event: &StoredEvent,
     ) -> Result<(), EventError> {
-        self.apply(db, event)?;
-        self.sync_pressures(db)?;
-        Ok(())
+        Membership::transaction(db, || {
+            if Self::record_applied(db, event.id)? {
+                self.apply(db, event)?;
+                self.sync_pressures(db)?;
+            }
+            Ok(())
+        })
     }
 
     /// Write reducer-computed pressure state to the SQLite table.
@@ -152,11 +116,19 @@ impl Projections<ProjectCanon> {
     pub(crate) fn replay_project(
         &self,
         db: &DbHandle,
-        log: &EventLog,
+        ids: &EventSet,
     ) -> Result<usize, EventError> {
-        let count = self.replay(db, log)?;
-        self.sync_pressures(db)?;
-        Ok(count)
+        let events = ids.load(&EventLog::attached(db))?;
+        Membership::transaction(db, || {
+            db.execute_batch("CREATE TABLE IF NOT EXISTS projected_events (id TEXT PRIMARY KEY) WITHOUT ROWID; DELETE FROM projected_events")?;
+            self.reset(db)?;
+            for event in &events {
+                self.apply(db, event)?;
+                Self::record_applied(db, event.id)?;
+            }
+            self.sync_pressures(db)?;
+            Ok(events.len())
+        })
     }
 
     pub(crate) fn project() -> Self {

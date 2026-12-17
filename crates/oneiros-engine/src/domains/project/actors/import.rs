@@ -59,10 +59,14 @@ impl ProjectImportActor {
 
     async fn import(&self, import: ImportProjectEvent) -> Result<(), EventError> {
         let ImportProjectEvent { scope, stored } = import;
-        let events_db = scope.project_log().await?;
-        EventLog::new(&events_db).init()?;
-        EventLog::new(&events_db).import(&stored)?;
-        drop(events_db);
+        Membership::prepare(scope.databases(), &scope.project().name).await?;
+        let db = scope.project_log().await?;
+        let log = EventLog::new(&db);
+        Membership::transaction(&db, || {
+            log.import(&stored)?;
+            log.admit(scope.bookmark().id, stored.id)
+        })?;
+        drop(db);
 
         self.mailbox.tell(BookmarkMessage::from(
             ApplyBookmarkProjection::builder()

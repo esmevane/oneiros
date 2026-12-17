@@ -39,28 +39,46 @@ impl Chronicle {
         Ok(guard.clone())
     }
 
-    /// Record an event in this chronicle.
-    pub(crate) fn record(
+    /// Publish the in-memory pointer only after the nodes and head commit.
+    pub(crate) fn append(
+        &self,
+        db: &DbHandle,
+        project: &ProjectName,
+        bookmark: &BookmarkName,
+        event: &StoredEvent,
+    ) -> Result<(), EventError> {
+        let store = ChronicleStore::new(db);
+        let mut guard = self
+            .root
+            .lock()
+            .map_err(|e| EventError::Lock(e.to_string()))?;
+        let next = Membership::transaction(db, || {
+            let next = store.insert(guard.as_ref(), event)?;
+            store.save_head(project, bookmark, Some(&next))?;
+            Ok(next)
+        })?;
+        *guard = Some(next);
+        Ok(())
+    }
+
+    #[cfg(test)]
+    fn record(
         &self,
         event: &StoredEvent,
         resolve: &impl Fn(&ContentHash) -> Option<LedgerNode>,
         store: &impl Fn(&LedgerNode) -> ContentHash,
     ) -> Result<(), EventError> {
-        let event_hash = ContentHash::compute(&serde_json::to_vec(&event.data).unwrap_or_default());
-
-        let mut guard = self
+        let mut root = self
             .root
             .lock()
             .map_err(|e| EventError::Lock(e.to_string()))?;
-
-        *guard = Some(Ledger::record(
-            guard.as_ref(),
+        *root = Some(Ledger::record(
+            root.as_ref(),
             &event.id,
-            event_hash,
+            ContentHash::compute(&serde_json::to_vec(&event.data)?),
             resolve,
             store,
         ));
-
         Ok(())
     }
 
@@ -90,9 +108,71 @@ impl Chronicle {
         )
     }
 
+    pub(crate) fn matches(
+        store: &ChronicleStore<'_>,
+        root: Option<&ContentHash>,
+        events: &[StoredEvent],
+    ) -> Result<bool, EventError> {
+        let Some(root) = root else {
+            return Ok(events.is_empty());
+        };
+        let entries = Ledger::collect_all_sync(root, &store.resolver());
+        if entries.len() != events.len() || entries.is_empty() {
+            return Ok(false);
+        }
+        for event in events {
+            if entries.get(&event.id.to_string())
+                != Some(&ContentHash::compute(&serde_json::to_vec(&event.data)?))
+            {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
+    pub(crate) async fn rebuild(
+        &self,
+        databases: &Databases,
+        project: &ProjectName,
+        name: &BookmarkName,
+        ids: &EventSet,
+    ) -> Result<(), EventError> {
+        let events = {
+            let db = databases.project_log(project).await?;
+            ids.load(&EventLog::new(&db))?
+        };
+        let db = databases.host().await?;
+        let store = ChronicleStore::new(&db);
+        store.migrate()?;
+        let cached = store.head(project, name)?;
+        let root = if Self::matches(&store, cached.as_ref(), &events)? {
+            cached
+        } else {
+            Membership::transaction(&db, || {
+                let mut root = None;
+                for event in &events {
+                    root = Some(store.insert(root.as_ref(), event)?);
+                }
+                if !Self::matches(&store, root.as_ref(), &events)? {
+                    return Err(EventError::Import(
+                        "could not persist complete bookmark chronicle".into(),
+                    ));
+                }
+                store.save_head(project, name, root.as_ref())?;
+                Ok(root)
+            })?
+        };
+        *self
+            .root
+            .lock()
+            .map_err(|e| EventError::Lock(e.to_string()))? = root;
+        Ok(())
+    }
+
     /// Fork this chronicle — snapshots the current root hash.
     /// The forked chronicle is independent from this point forward,
     /// but shares all HAMT structure up to the fork point.
+    #[cfg(test)]
     pub(crate) fn fork(&self) -> Result<Self, EventError> {
         let root = self
             .root
@@ -102,43 +182,6 @@ impl Chronicle {
         Ok(Self {
             root: Arc::new(Mutex::new(root)),
         })
-    }
-
-    /// Merge another chronicle's events into this one.
-    /// Records all event IDs from the other chronicle that aren't already present.
-    pub(crate) fn merge(
-        &self,
-        other: &Chronicle,
-        resolve: &impl Fn(&ContentHash) -> Option<LedgerNode>,
-        store: &impl Fn(&LedgerNode) -> ContentHash,
-    ) -> Result<(), EventError> {
-        let other_root = other
-            .root
-            .lock()
-            .map_err(|e| EventError::Lock(e.to_string()))?
-            .clone();
-
-        if let Some(other_hash) = other_root {
-            let other_entries = Ledger::collect_all_sync(&other_hash, resolve);
-            let mut guard = self
-                .root
-                .lock()
-                .map_err(|e| EventError::Lock(e.to_string()))?;
-
-            for (key, value) in other_entries {
-                if let Ok(event_id) = key.parse() {
-                    *guard = Some(Ledger::record(
-                        guard.as_ref(),
-                        &event_id,
-                        value,
-                        resolve,
-                        store,
-                    ));
-                }
-            }
-        }
-
-        Ok(())
     }
 }
 

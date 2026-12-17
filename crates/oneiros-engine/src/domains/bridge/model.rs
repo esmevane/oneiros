@@ -83,6 +83,7 @@ impl Bridge {
         &self,
         address: &PeerAddress,
         link: &Link,
+        target: DiffTarget,
         local_root: Option<&ContentHash>,
         local_resolve: &(
              impl Fn(&ContentHash) -> Pin<Box<dyn Future<Output = Option<LedgerNode>> + Send + 'static>>
@@ -92,6 +93,7 @@ impl Bridge {
     ) -> Result<DiffResult, BridgeError> {
         // Round 1: send our root hash, get server's root node.
         let diff_request = BridgeRequest::BridgeDiff(BridgeDiff {
+            target,
             link: link.clone(),
             root_hash: local_root.cloned(),
         });

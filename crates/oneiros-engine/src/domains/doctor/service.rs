@@ -8,6 +8,34 @@ enum McpLiveResult {
 pub(crate) struct DoctorService;
 
 impl DoctorService {
+    /// Compare actual projection inputs, cached HAMT and durable membership.
+    async fn check_membership(
+        databases: &Databases,
+        project: &ProjectName,
+        name: &BookmarkName,
+    ) -> Result<bool, EventError> {
+        let expected = Membership::resolve(databases, project, name).await?;
+        let events = {
+            let db = databases.bookmark(project, name).await?;
+            let applied = db.query_map("SELECT id FROM projected_events", [], |row| {
+                row.get::<_, String>(0)
+            })?;
+            if applied.len() != expected.0.len() {
+                return Ok(false);
+            }
+            for id in applied {
+                if !expected.0.contains(&id.parse::<EventId>()?) {
+                    return Ok(false);
+                }
+            }
+            expected.load(&EventLog::attached(&db))?
+        };
+        let host = databases.host().await?;
+        let store = ChronicleStore::new(&host);
+        let head = store.head(project, name)?;
+        Chronicle::matches(&store, head.as_ref(), &events)
+    }
+
     pub(crate) async fn check(config: &Config, databases: &Databases) -> DoctorResponse {
         let mut checks = Vec::new();
 
@@ -84,6 +112,23 @@ impl DoctorService {
             .unwrap_or(0);
 
         checks.push(DoctorCheck::EventLogReady(LogEventCount::new(event_count)));
+
+        let bookmarks = match databases.host().await {
+            Ok(host) => BookmarkStore::new(&host)
+                .list_for_project(&config.project)
+                .unwrap_or_default(),
+            Err(_) => Vec::new(),
+        };
+        for name in bookmarks {
+            match Self::check_membership(databases, &config.project, &name).await {
+                Ok(true) => {}
+                Ok(false) => checks.push(DoctorCheck::BookmarkMismatch(name)),
+                Err(error) => {
+                    tracing::warn!(?error, ?name, "could not verify bookmark");
+                    checks.push(DoctorCheck::BookmarkMismatch(name));
+                }
+            }
+        }
 
         // Project check
         let project_name = config.project.clone();

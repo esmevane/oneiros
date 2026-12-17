@@ -2,7 +2,7 @@
 //! the chronicle HAMT for any bookmark.
 //!
 //! First-time-seen `(project, bookmark)` pairs are caught up by walking
-//! the project event log and recording each event. Subsequent `Record`
+//! the resolved event set and recording each event. Subsequent `Record`
 //! messages add one event each. Chronicle insertion is idempotent on
 //! event id, so partial replay or duplicates are safe.
 //!
@@ -85,28 +85,17 @@ impl BookmarkChronicleActor {
         if !self.caught_up.contains(&key) {
             self.replay(&record.scope).await?;
             self.caught_up.insert(key);
+            return Ok(());
         }
         self.record_one(&record.scope, &record.stored).await
     }
 
     async fn replay(&self, scope: &Scope<AtBookmark>) -> Result<(), EventError> {
-        let events = {
-            let bookmark_db = scope.bookmark_db().await?;
-            EventLog::attached(&bookmark_db).load_all()?
-        };
-
-        if events.is_empty() {
-            return Ok(());
-        }
-
-        let chronicle = self.chronicle_for(&scope.project().name, &scope.bookmark().name)?;
-        let host_db = scope.host_db().await?;
-        let store = ChronicleStore::new(&host_db);
-        store.migrate()?;
-        for event in &events {
-            chronicle.record(event, &store.resolver(), &store.writer())?;
-        }
-        Ok(())
+        let project = &scope.project().name;
+        let bookmark = &scope.bookmark().name;
+        self.canons
+            .rebuild(scope.databases(), project, bookmark)
+            .await
     }
 
     async fn record_one(
@@ -114,19 +103,16 @@ impl BookmarkChronicleActor {
         scope: &Scope<AtBookmark>,
         stored: &StoredEvent,
     ) -> Result<(), EventError> {
-        let chronicle = self.chronicle_for(&scope.project().name, &scope.bookmark().name)?;
-        let host_db = scope.host_db().await?;
-        let store = ChronicleStore::new(&host_db);
-        store.migrate()?;
-        chronicle.record(stored, &store.resolver(), &store.writer())?;
-        Ok(())
-    }
-
-    fn chronicle_for(
-        &self,
-        project: &ProjectName,
-        bookmark: &BookmarkName,
-    ) -> Result<Chronicle, EventError> {
-        self.canons.bookmark_chronicle(project, bookmark)
+        let entry = self
+            .canons
+            .bookmark_entry(&scope.project().name, &scope.bookmark().name)?;
+        let generation = entry.updates.read().await;
+        if *generation != BookmarkGeneration::Current(scope.bookmark().id) {
+            return Ok(());
+        }
+        let db = scope.host_db().await?;
+        entry
+            .chronicle
+            .append(&db, &scope.project().name, &scope.bookmark().name, stored)
     }
 }

@@ -44,6 +44,13 @@ impl DoctorView {
                         "—".muted()
                     )
                 }
+                DoctorCheck::BookmarkMismatch(name) => {
+                    format!(
+                        "  {} Bookmark '{}' is out of sync with its witnessed events",
+                        "!".warning(),
+                        name
+                    )
+                }
                 DoctorCheck::DatabaseOk(label) => {
                     format!("  {} Database OK ({})", "✓".success(), label)
                 }

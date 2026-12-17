@@ -206,9 +206,13 @@ fn derive_refs(event: &Events) -> Vec<Ref> {
         Events::Bookmark(BookmarkEvents::BookmarkFollowed(followed)) => {
             one(followed.clone().current(), |v| Ref::follow(v.id))
         }
-        Events::Bookmark(BookmarkEvents::BookmarkCollected(collected)) => {
-            one(collected.clone().current(), |v| Ref::follow(v.follow_id))
-        }
+        Events::Bookmark(BookmarkEvents::BookmarkCollected(collected)) => collected
+            .current()
+            .ok()
+            .and_then(|c| c.receipt.follow())
+            .map(Ref::follow)
+            .into_iter()
+            .collect(),
         Events::Bookmark(BookmarkEvents::BookmarkUnfollowed(unfollowed)) => {
             one(unfollowed.clone().current(), |v| Ref::follow(v.follow_id))
         }

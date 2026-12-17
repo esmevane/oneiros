@@ -2,6 +2,14 @@ use serde::{Deserialize, Serialize};
 
 use crate::*;
 
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum DiffTarget {
+    #[default]
+    Ticket,
+    Named(BookmarkName),
+}
+
 /// A diff request — "here's my chronicle root, tell me yours."
 ///
 /// The link's token is validated against the server's tickets table
@@ -9,6 +17,8 @@ use crate::*;
 /// chronicle state for the bookmark being collected.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub(crate) struct BridgeDiff {
+    #[serde(default)]
+    pub(crate) target: DiffTarget,
     pub(crate) link: Link,
     pub(crate) root_hash: Option<ContentHash>,
 }
@@ -99,6 +109,7 @@ mod tests {
 
     fn sample_diff() -> BridgeRequest {
         BridgeRequest::BridgeDiff(BridgeDiff {
+            target: DiffTarget::Ticket,
             link: Link::new(Ref::bookmark(BookmarkId::new()), Token::from("testtoken")),
             root_hash: Some(ContentHash::new("abc123")),
         })

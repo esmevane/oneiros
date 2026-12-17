@@ -1,11 +1,5 @@
 use crate::*;
 
-/// Internal result from `collect_from_peer_link`.
-pub(crate) struct PeerCollectResult {
-    pub(crate) count: u64,
-    pub(crate) diff_result: DiffResult,
-}
-
 pub(crate) struct BookmarkService;
 
 impl BookmarkService {
@@ -15,7 +9,6 @@ impl BookmarkService {
     pub(crate) async fn ensure_bookmark_exists(
         scope: &Scope<AtHost>,
         canons: &CanonIndex,
-        config: &Config,
         mailbox: &Mailbox,
         project: &ProjectName,
         bookmark_name: &BookmarkName,
@@ -24,9 +17,7 @@ impl BookmarkService {
             return Ok(());
         }
 
-        canons.fork_project(project, bookmark_name)?;
-        Self::create_bookmark_db(config, scope.databases(), project, bookmark_name, &[]).await?;
-
+        Membership::prepare(scope.databases(), project).await?;
         let from = canons.active_bookmark(project)?;
         let bookmark = Bookmark::builder()
             .project(project.clone())
@@ -34,7 +25,8 @@ impl BookmarkService {
             .build();
         let new_event = NewEvent::builder()
             .data(Events::Bookmark(BookmarkEvents::BookmarkForked(
-                BookmarkForked::builder_v1()
+                BookmarkForked::builder_v2()
+                    .scope(ForkScope::Selected(EventSet::default()))
                     .bookmark(bookmark.clone())
                     .from(from)
                     .build()
@@ -46,6 +38,10 @@ impl BookmarkService {
 
         let host_db = scope.databases().host().await?;
         BookmarkStore::new(&host_db).upsert(&bookmark)?;
+        drop(host_db);
+        canons
+            .rebuild(scope.databases(), project, bookmark_name)
+            .await?;
         Ok(())
     }
 
@@ -82,12 +78,14 @@ impl BookmarkService {
             event_ids = selection.event_ids();
         }
 
-        state.canons().fork_project(project, name)?;
-
-        // Create the new bookmark's DB and replay the source events into it.
-        // If event_ids is non-empty, only those events are replayed (scoped fork).
-        Self::create_bookmark_db(state.config(), state.databases(), project, name, &event_ids)
-            .await?;
+        let mut parent = Membership::resolve(state.databases(), project, &from).await?;
+        let fork_scope = if creation.from_slice.is_some() || !creation.event_ids.is_empty() {
+            let requested: std::collections::HashSet<_> = event_ids.into_iter().collect();
+            parent.0.retain(|id| requested.contains(id));
+            ForkScope::Selected(parent)
+        } else {
+            ForkScope::Full(parent)
+        };
 
         let bookmark = Bookmark::builder()
             .project(project.clone())
@@ -96,7 +94,8 @@ impl BookmarkService {
 
         let new_event = NewEvent::builder()
             .data(Events::Bookmark(BookmarkEvents::BookmarkForked(
-                BookmarkForked::builder_v1()
+                BookmarkForked::builder_v2()
+                    .scope(fork_scope)
                     .bookmark(bookmark.clone())
                     .from(from.clone())
                     .build()
@@ -106,6 +105,11 @@ impl BookmarkService {
         state.mailbox().tell(scope.append(new_event.clone()));
         scope.ensure_persisted(&new_event).await?;
 
+        state
+            .canons()
+            .rebuild(state.databases(), project, name)
+            .await?;
+        state.canons().switch_project(project, name)?;
         Ok(BookmarkResponse::Forked(
             BookmarkForkedResponse::builder_v1()
                 .bookmark(bookmark)
@@ -123,6 +127,9 @@ impl BookmarkService {
     ) -> Result<BookmarkResponse, BookmarkError> {
         let SwitchBookmark::V1(switching) = request;
         let name = &switching.name;
+        if !state.canons().has_bookmark(project, name)? {
+            return Err(BookmarkError::NotFound(name.clone()));
+        }
         state.canons().switch_project(project, name)?;
 
         let event = BookmarkSwitched::builder_v1()
@@ -156,14 +163,15 @@ impl BookmarkService {
         let MergeBookmark::V1(merging) = request;
         let source = &merging.source;
         let target = state.canons().active_bookmark(project)?;
-        state
-            .canons()
-            .merge_project(state.databases(), project, source, &target)
-            .await?;
+        if !state.canons().has_bookmark(project, source)? {
+            return Err(BookmarkError::NotFound(source.clone()));
+        }
+        let mut added = Membership::resolve(state.databases(), project, source).await?;
+        let current = Membership::resolve(state.databases(), project, &target).await?;
+        added.0.retain(|id| !current.0.contains(id));
 
-        Self::replay_bookmark(state.config(), state.databases(), project, &target).await?;
-
-        let event = BookmarkMerged::builder_v1()
+        let event = BookmarkMerged::builder_v2()
+            .cut(MergeCut::Added(added))
             .project(project.clone())
             .source(source.clone())
             .target(target.clone())
@@ -177,6 +185,10 @@ impl BookmarkService {
         state.mailbox().tell(scope.append(new_event.clone()));
         scope.ensure_persisted(&new_event).await?;
 
+        state
+            .canons()
+            .rebuild(state.databases(), project, &target)
+            .await?;
         Ok(BookmarkResponse::Merged(
             BookmarkMergedResponse::builder_v1()
                 .project(project.clone())
@@ -368,10 +380,10 @@ impl BookmarkService {
         mailbox.tell(scope.append(new_event.clone()));
         scope.ensure_persisted(&new_event).await?;
 
-        state.canons().fork_project(project, name)?;
-
-        // Create the new bookmark's DB (empty — collect will populate it).
-        Self::create_bookmark_db(state.config(), state.databases(), project, name, &[]).await?;
+        state
+            .canons()
+            .rebuild(state.databases(), project, name)
+            .await?;
 
         let follow =
             FollowService::create(scope, mailbox, project.clone(), name.clone(), source).await?;
@@ -386,70 +398,86 @@ impl BookmarkService {
         project: &ProjectName,
         request: &CollectBookmark,
     ) -> Result<BookmarkResponse, BookmarkError> {
-        match request {
-            CollectBookmark::V2(v2) => {
-                let Some(ref peer_name) = v2.from else {
-                    // V2 without --from: fall through to follow-based collect.
-                    let mailbox = state.mailbox();
-                    let follow = FollowService::for_bookmark(scope, project, &v2.name)
-                        .await?
-                        .ok_or_else(|| BookmarkError::FollowNotFound(v2.name.clone()))?;
-
-                    return match follow.source.clone() {
-                        FollowSource::Local(_) => {
-                            let checkpoint = Checkpoint::empty();
-                            FollowService::advance(
-                                scope,
-                                mailbox,
-                                follow.id,
-                                checkpoint.clone(),
-                                0,
-                            )
-                            .await?;
-                            Ok(BookmarkResponse::Collected(BookmarkCollectResult {
-                                follow_id: Some(follow.id),
-                                events_received: 0,
-                                checkpoint,
-                            }))
-                        }
-                        FollowSource::Peer(peer_link) => {
-                            Self::collect_from_peer(scope, state, project, &follow, peer_link).await
-                        }
-                    };
-                };
-                return Self::collect_from_remote(
-                    scope,
-                    state,
-                    project,
-                    &v2.name,
-                    peer_name,
-                    v2.as_name.as_ref(),
-                )
-                .await;
-            }
-            CollectBookmark::V1(v1) => {
-                let mailbox = state.mailbox();
-                let follow = FollowService::for_bookmark(scope, project, &v1.name)
-                    .await?
-                    .ok_or_else(|| BookmarkError::FollowNotFound(v1.name.clone()))?;
-
-                match follow.source.clone() {
-                    FollowSource::Local(_) => {
-                        let checkpoint = Checkpoint::empty();
-                        FollowService::advance(scope, mailbox, follow.id, checkpoint.clone(), 0)
-                            .await?;
-                        Ok(BookmarkResponse::Collected(BookmarkCollectResult {
-                            follow_id: Some(follow.id),
-                            events_received: 0,
-                            checkpoint,
-                        }))
-                    }
-                    FollowSource::Peer(peer_link) => {
-                        Self::collect_from_peer(scope, state, project, &follow, peer_link).await
-                    }
-                }
-            }
+        let details = request.current().map_err(EventError::from)?;
+        if let Some(peer) = details.from {
+            return Self::collect_from_remote(
+                scope,
+                state,
+                project,
+                &details.name,
+                &peer,
+                details.as_name.as_ref(),
+            )
+            .await;
         }
+        let follow = FollowService::for_bookmark(scope, project, &details.name)
+            .await?
+            .ok_or_else(|| BookmarkError::FollowNotFound(details.name.clone()))?;
+        let source = CollectionSource::Follow(follow.id);
+        let result = match follow.source {
+            FollowSource::Local(_) => {
+                Self::record_collection(
+                    scope,
+                    state.mailbox(),
+                    project,
+                    &follow.bookmark,
+                    source,
+                    EventSet::default(),
+                    Checkpoint::empty(),
+                )
+                .await?
+            }
+            FollowSource::Peer(link) => {
+                Self::collect_from_peer_link(
+                    scope,
+                    state.mailbox(),
+                    state.bridge(),
+                    state.canons(),
+                    project,
+                    &follow.bookmark,
+                    link,
+                    source,
+                    follow.checkpoint,
+                )
+                .await?
+            }
+        };
+        Ok(BookmarkResponse::Collected(result))
+    }
+
+    async fn record_collection(
+        scope: &Scope<AtHost>,
+        mailbox: &Mailbox,
+        project: &ProjectName,
+        bookmark: &BookmarkName,
+        source: CollectionSource,
+        events: EventSet,
+        checkpoint: Checkpoint,
+    ) -> Result<BookmarkCollectResult, BookmarkError> {
+        let events_received = events.0.len() as u64;
+        let receipt = CollectionReceipt::Received {
+            project: project.clone(),
+            bookmark: bookmark.clone(),
+            source,
+            events,
+        };
+        let follow_id = receipt.follow();
+        let event = NewEvent::builder()
+            .data(Events::Bookmark(BookmarkEvents::BookmarkCollected(
+                BookmarkCollected::builder_v2()
+                    .receipt(receipt)
+                    .checkpoint(checkpoint.clone())
+                    .build()
+                    .into(),
+            )))
+            .build();
+        mailbox.tell(scope.append(event.clone()));
+        scope.ensure_persisted(&event).await?;
+        Ok(BookmarkCollectResult {
+            follow_id,
+            events_received,
+            checkpoint,
+        })
     }
 
     /// Collect directly from a peer, using the chronicle diff
@@ -470,96 +498,30 @@ impl BookmarkService {
         let local_name = as_name.unwrap_or(peer_bookmark_name);
 
         // Ensure the bookmark exists locally.
-        Self::ensure_bookmark_exists(
-            scope,
-            state.canons(),
-            state.config(),
-            state.mailbox(),
-            project,
-            local_name,
-        )
-        .await?;
+        Self::ensure_bookmark_exists(scope, state.canons(), state.mailbox(), project, local_name)
+            .await?;
 
         let ticket = peer.ticket.ok_or_else(|| {
             BookmarkError::InvalidUri(format!("peer {} has no ticket", peer_name))
         })?;
         let peer_link = PeerLink::new(peer.address, ticket);
+        let source = CollectionSource::Peer {
+            peer: peer_name.clone(),
+            bookmark: peer_bookmark_name.clone(),
+        };
         let result = Self::collect_from_peer_link(
+            scope,
             state.mailbox(),
             state.bridge(),
             state.canons(),
-            state.config(),
-            state.databases(),
             project,
             local_name,
             peer_link,
+            source,
+            Checkpoint::empty(),
         )
         .await?;
-
-        let checkpoint = Checkpoint {
-            sequence: result.count,
-            cumulative_hash: result.diff_result.server_root.unwrap_or_default(),
-            head: None,
-            taken_at: Timestamp::now(),
-        };
-
-        Ok(BookmarkResponse::Collected(BookmarkCollectResult {
-            follow_id: None,
-            events_received: result.count,
-            checkpoint,
-        }))
-    }
-
-    /// Collect from a peer via Merkle diff on the chronicle HAMT.
-    ///
-    /// The local-side ingestion flows through the bus as `Import`
-    /// messages. The inbound actor handles the events.db insert
-    /// (insert-or-ignore by id), then forwards `Stored` to the
-    /// bookmark + chronicle children — which project and record
-    /// without distinction from locally-emitted events.
-    async fn collect_from_peer(
-        scope: &Scope<AtHost>,
-        state: &ServerState,
-        project: &ProjectName,
-        follow: &Follow,
-        peer_link: PeerLink,
-    ) -> Result<BookmarkResponse, BookmarkError> {
-        let mailbox = state.mailbox();
-
-        let result = Self::collect_from_peer_link(
-            state.mailbox(),
-            state.bridge(),
-            state.canons(),
-            state.config(),
-            state.databases(),
-            project,
-            &follow.bookmark,
-            peer_link,
-        )
-        .await?;
-        let events_received = result.count;
-
-        let checkpoint = Checkpoint {
-            sequence: follow.checkpoint.sequence + events_received,
-            cumulative_hash: result.diff_result.server_root.unwrap_or_default(),
-            head: None,
-            taken_at: Timestamp::now(),
-        };
-
-        FollowService::advance(
-            scope,
-            mailbox,
-            follow.id,
-            checkpoint.clone(),
-            events_received,
-        )
-        .await?;
-
-        Ok(BookmarkResponse::Collected(BookmarkCollectResult {
-            follow_id: Some(follow.id),
-            events_received,
-            checkpoint,
-        }))
+        Ok(BookmarkResponse::Collected(result))
     }
 
     /// Collect events from a peer link into a named bookmark, without
@@ -572,15 +534,23 @@ impl BookmarkService {
         reason = "We see a refactor that rolls these args up into one structure"
     )]
     pub(crate) async fn collect_from_peer_link(
+        scope: &Scope<AtHost>,
         mailbox: &Mailbox,
         bridge: &Bridge,
         canons: &CanonIndex,
-        config: &Config,
-        databases: &Databases,
+
         project: &ProjectName,
         bookmark_name: &BookmarkName,
         peer_link: PeerLink,
-    ) -> Result<PeerCollectResult, BookmarkError> {
+        source: CollectionSource,
+        previous: Checkpoint,
+    ) -> Result<BookmarkCollectResult, BookmarkError> {
+        let databases = scope.databases();
+        let config = scope.config();
+        let target = match &source {
+            CollectionSource::Peer { bookmark, .. } => DiffTarget::Named(bookmark.clone()),
+            _ => DiffTarget::Ticket,
+        };
         let chronicle = canons.bookmark_chronicle(project, bookmark_name)?;
         let local_root = chronicle.root()?;
 
@@ -606,13 +576,14 @@ impl BookmarkService {
             .diff(
                 &peer_link.host,
                 &peer_link.link,
+                target,
                 local_root.as_ref(),
                 &local_resolve,
             )
             .await
             .map_err(|e: BridgeError| BookmarkError::InvalidUri(e.to_string()))?;
 
-        let events_received = diff_result.missing.len() as u64;
+        let received = EventSet(diff_result.missing.iter().copied().collect());
 
         if !diff_result.missing.is_empty() {
             let event_ids: Vec<String> = diff_result
@@ -631,6 +602,12 @@ impl BookmarkService {
                 .await
                 .map_err(|error: BridgeError| BookmarkError::InvalidUri(error.to_string()))?;
 
+            if received.0 != events.iter().map(|event| event.id).collect() {
+                return Err(EventError::Import(
+                    "peer returned a different event set than requested".into(),
+                )
+                .into());
+            }
             let bookmark_scope = ComposeScope::new(config.clone(), databases.clone())
                 .bookmark(project.clone(), bookmark_name.clone())
                 .await?;
@@ -678,10 +655,22 @@ impl BookmarkService {
                 .await?;
         }
 
-        Ok(PeerCollectResult {
-            count: events_received,
-            diff_result,
-        })
+        let checkpoint = Checkpoint {
+            sequence: previous.sequence + received.0.len() as u64,
+            cumulative_hash: diff_result.server_root.unwrap_or_default(),
+            head: None,
+            taken_at: Timestamp::now(),
+        };
+        Self::record_collection(
+            scope,
+            mailbox,
+            project,
+            bookmark_name,
+            source,
+            received,
+            checkpoint,
+        )
+        .await
     }
 
     /// Remove a follow.
@@ -773,75 +762,5 @@ impl BookmarkService {
             bookmark_name: peer_name,
             reason,
         }))
-    }
-
-    /// Replay the event log into a specific bookmark's projection DB.
-    async fn replay_bookmark(
-        config: &Config,
-        databases: &Databases,
-        project: &ProjectName,
-        bookmark: &BookmarkName,
-    ) -> Result<(), BookmarkError> {
-        let mut project_config = config.clone();
-
-        project_config.project = project.clone();
-        project_config.bookmark = bookmark.clone();
-
-        let db = databases.bookmark(project, bookmark).await?;
-        let log = EventLog::attached(&db);
-
-        Projections::<ProjectCanon>::project().replay_project(&db, &log)?;
-
-        Ok(())
-    }
-
-    /// Create a new bookmark DB and replay events into it.
-    ///
-    /// Migrates the schema, then replays the event log through
-    /// projections so the new bookmark starts with the source's state.
-    /// When `event_ids` is non-empty, only matching events are replayed
-    /// (scoped fork — used by slice bookmarking).
-    pub(crate) async fn create_bookmark_db(
-        config: &Config,
-        databases: &Databases,
-        project: &ProjectName,
-        bookmark: &BookmarkName,
-        event_ids: &[EventId],
-    ) -> Result<(), BookmarkError> {
-        let mut project_config = config.clone();
-
-        project_config.project = project.clone();
-        project_config.bookmark = bookmark.clone();
-
-        let bookmarks_dir = project_config.bookmarks_dir();
-
-        project_config
-            .platform()
-            .ensure_dir(&bookmarks_dir)
-            .map_err(|e| BookmarkError::InvalidUri(e.to_string()))?;
-
-        // Open the new bookmark DB with events ATTACHed and replay.
-        let db = databases.bookmark(project, bookmark).await?;
-        let projections = Projections::<ProjectCanon>::project();
-
-        projections.migrate(&db)?;
-
-        let log = EventLog::attached(&db);
-
-        if event_ids.is_empty() {
-            // Full replay: all events from the attached log.
-            projections.replay_project(&db, &log)?;
-        } else {
-            // Scoped replay: only events whose IDs are in the filter set.
-            let filter: std::collections::HashSet<EventId> = event_ids.iter().copied().collect();
-            let all_events = log.load_all()?;
-            for event in &all_events {
-                if filter.contains(&event.id) {
-                    projections.apply_project(&db, event)?;
-                }
-            }
-        }
-
-        Ok(())
     }
 }
