@@ -1,3 +1,5 @@
+mod membership;
+pub(crate) use membership::*;
 mod actors;
 mod features;
 mod model;

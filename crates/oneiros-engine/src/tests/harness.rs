@@ -93,6 +93,13 @@ impl TestApp {
         })
     }
 
+    /// Restart the file-backed server over the same host and project logs.
+    pub(crate) async fn restart(self) -> Result<Self, Box<dyn core::error::Error>> {
+        let Self { _handle, _dir, .. } = self;
+        drop(_handle);
+        Self::with_data_dir(_dir).await
+    }
+
     /// Initialize the host database and default tenant/actor.
     pub(crate) async fn init_host(self) -> Result<Self, Box<dyn core::error::Error>> {
         self.command("host init --name test").await?;

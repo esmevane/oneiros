@@ -2,7 +2,7 @@
 //! against any bookmark's database.
 //!
 //! First-time-seen `(project, bookmark)` pairs are caught up by replaying
-//! the project event log into the bookmark DB. Subsequent `Apply`
+//! the resolved event set into the bookmark DB. Subsequent `Apply`
 //! messages project a single stored event each. Idempotent
 //! (delete-then-insert), so partial replay or duplicate applies are
 //! safe.
@@ -86,27 +86,27 @@ impl BookmarkProjectionsActor {
         if !self.caught_up.contains(&key) {
             self.replay(&apply.scope).await?;
             self.caught_up.insert(key);
+            return Ok(());
         }
-        let bookmark_db = apply.scope.bookmark_db().await?;
-        let projections = self.projections_for(&apply.scope.project().name)?;
-        projections.apply_project(&bookmark_db, &apply.stored)?;
-        Ok(())
+        let scope = &apply.scope;
+        let entry = self
+            .canons
+            .bookmark_entry(&scope.project().name, &scope.bookmark().name)?;
+        let generation = entry.updates.read().await;
+        if *generation != BookmarkGeneration::Current(scope.bookmark().id) {
+            return Ok(());
+        }
+        let db = scope.bookmark_db().await?;
+        Projections::project_with_pipeline(entry.pipeline).apply_project(&db, &apply.stored)
     }
 
     async fn replay(&self, scope: &Scope<AtBookmark>) -> Result<(), EventError> {
-        let bookmark_db = scope.bookmark_db().await?;
-        let projections = self.projections_for(&scope.project().name)?;
-        projections.migrate(&bookmark_db)?;
-        let log = EventLog::attached(&bookmark_db);
-        projections.replay_project(&bookmark_db, &log)?;
-        Ok(())
-    }
-
-    fn projections_for(
-        &self,
-        project: &ProjectName,
-    ) -> Result<Projections<ProjectCanon>, EventError> {
-        let entry = self.canons.project_entry(project)?;
-        Ok(Projections::project_with_pipeline(entry.pipeline))
+        self.canons
+            .rebuild(
+                scope.databases(),
+                &scope.project().name,
+                &scope.bookmark().name,
+            )
+            .await
     }
 }

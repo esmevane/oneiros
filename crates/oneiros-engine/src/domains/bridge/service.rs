@@ -54,12 +54,41 @@ impl SyncHandler {
         Ok(ticket)
     }
 
+    async fn ticket_bookmark(
+        &self,
+        project: &ProjectName,
+        id: BookmarkId,
+    ) -> Result<BookmarkName, BridgeError> {
+        let db = self.databases.host().await?;
+        let name = db.query_row(
+            "SELECT name FROM bookmarks WHERE id=?1 AND project=?2",
+            rusqlite::params![id.to_string(), project.as_str()],
+            |r| r.get::<_, String>(0),
+        )?;
+        Ok(BookmarkName::new(name))
+    }
+
     async fn handle_diff(&self, diff: &BridgeDiff) -> Result<BridgeResponse, BridgeError> {
         let scope = ComposeScope::new(self.config.clone(), self.databases.clone())
             .host()
             .await?;
         let ticket = self.validate_ticket(&scope, &diff.link).await?;
-        let chronicle = self.canons.chronicle(&ticket.project_name)?;
+        let name = match &ticket.link.target {
+            Ref::V0(Resource::Bookmark(id)) => {
+                self.ticket_bookmark(&ticket.project_name, *id).await?
+            }
+            Ref::V0(Resource::Project(_)) => match &diff.target {
+                DiffTarget::Named(name) => name.clone(),
+                DiffTarget::Ticket => self.canons.active_bookmark(&ticket.project_name)?,
+            },
+            _ => return Err(DenyReason::TargetMismatch.into()),
+        };
+        if !self.canons.has_bookmark(&ticket.project_name, &name)? {
+            return Err(DenyReason::TargetMismatch.into());
+        }
+        let chronicle = self
+            .canons
+            .bookmark_chronicle(&ticket.project_name, &name)?;
         let server_root = chronicle.root()?;
 
         // Roots match — no diff needed.
@@ -92,18 +121,49 @@ impl SyncHandler {
         let scope = ComposeScope::new(self.config.clone(), self.databases.clone())
             .host()
             .await?;
-        let _ticket = self.validate_ticket(&scope, &resolve_req.link).await?;
-
-        // Chronicle objects live in the host DB.
+        let ticket = self.validate_ticket(&scope, &resolve_req.link).await?;
+        let names = match &ticket.link.target {
+            Ref::V0(Resource::Bookmark(id)) => {
+                vec![self.ticket_bookmark(&ticket.project_name, *id).await?]
+            }
+            Ref::V0(Resource::Project(_)) => self.canons.bookmark_names(&ticket.project_name)?,
+            _ => return Err(DenyReason::TargetMismatch.into()),
+        };
+        // Host storage is shared across projects. Only serve nodes reachable
+        // from one of the granted roots, even for a known content hash.
         let host_db = scope.host_db().await?;
         let store = ChronicleStore::new(&host_db);
-        let resolve = store.resolver();
-
-        let nodes: Vec<(ContentHash, LedgerNode)> = resolve_req
-            .hashes
-            .iter()
-            .filter_map(|hash| resolve(hash).map(|node| (hash.clone(), node)))
-            .collect();
+        let mut pending = Vec::new();
+        for name in names {
+            pending.extend(
+                self.canons
+                    .bookmark_chronicle(&ticket.project_name, &name)?
+                    .root()?,
+            );
+        }
+        let mut wanted: std::collections::HashSet<_> = resolve_req.hashes.iter().cloned().collect();
+        let mut visited = std::collections::HashSet::new();
+        let mut nodes = Vec::new();
+        while let Some(hash) = pending.pop() {
+            if wanted.is_empty() {
+                break;
+            }
+            if !visited.insert(hash.clone()) {
+                continue;
+            }
+            let node = store
+                .get(&hash)
+                .ok_or(BridgeProtocolError::ChronicleRootMissing)?;
+            if let LedgerNode::Interior { children } = &node {
+                pending.extend(children.values().cloned());
+            }
+            if wanted.remove(&hash) {
+                nodes.push((hash, node));
+            }
+        }
+        if !wanted.is_empty() {
+            return Err(DenyReason::InsufficientPermissions.into());
+        }
 
         Ok(BridgeResponse::BridgeNodes(BridgeNodes { nodes }))
     }
@@ -123,16 +183,26 @@ impl SyncHandler {
             .project(ticket.project_name.clone())
             .await?;
 
-        // Event log lives in events.db (standalone, no ATTACH).
-        let db = project_scope.project_log().await?;
-
         let ids: Vec<EventId> = fetch
             .event_ids
             .iter()
             .map(|s| s.parse())
             .collect::<Result<Vec<_>, _>>()?;
 
-        let events = EventLog::new(&db).get_batch(&ids)?;
+        match &ticket.link.target {
+            Ref::V0(Resource::Project(_)) => {}
+            Ref::V0(Resource::Bookmark(id)) => {
+                let name = self.ticket_bookmark(&ticket.project_name, *id).await?;
+                let allowed =
+                    Membership::resolve(&self.databases, &ticket.project_name, &name).await?;
+                if ids.iter().any(|id| !allowed.0.contains(id)) {
+                    return Err(DenyReason::InsufficientPermissions.into());
+                }
+            }
+            _ => return Err(DenyReason::TargetMismatch.into()),
+        }
+        let db = project_scope.project_log().await?;
+        let events = EventSet(ids.into_iter().collect()).load(&EventLog::new(&db))?;
 
         Ok(BridgeResponse::BridgeEvents(BridgeEvents { events }))
     }
@@ -187,7 +257,6 @@ impl SyncHandler {
         BookmarkService::ensure_bookmark_exists(
             &scope,
             &self.canons,
-            &self.config,
             &self.mailbox,
             &ticket.project_name,
             &request.bookmark_name,
@@ -197,14 +266,17 @@ impl SyncHandler {
 
         // Collect the submitter's data via chronicle diff + fetch.
         BookmarkService::collect_from_peer_link(
+            &scope,
             &self.mailbox,
             &self.bridge,
             &self.canons,
-            &self.config,
-            &self.databases,
             &ticket.project_name,
             &request.bookmark_name,
             request.bookmark.clone(),
+            CollectionSource::Submission(PeerKey::from_bytes(
+                *request.bookmark.host.inner().id.as_bytes(),
+            )),
+            Checkpoint::empty(),
         )
         .await
         .map_err(|e| BridgeError::Denied(DenyReason::Remote(OpaquePeer::from(e.to_string()))))?;

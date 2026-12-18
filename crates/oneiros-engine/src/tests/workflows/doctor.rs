@@ -53,3 +53,43 @@ async fn doctor_reports_token_rejected_from_mcp_json() -> Result<(), Box<dyn cor
 
     Ok(())
 }
+
+#[tokio::test]
+async fn doctor_reports_a_desynchronized_bookmark() -> Result<(), Box<dyn core::error::Error>> {
+    let app = TestApp::with_data_dir(tempfile::tempdir()?)
+        .await?
+        .init_host()
+        .await?
+        .init_project()
+        .await?
+        .seed_core()
+        .await?;
+    app.command("bookmark create alt").await?;
+    let config = app.config();
+    let databases = Databases::new(config.clone());
+    let DoctorResponse::CheckupStatus(CheckupStatusResponse::V1(before)) =
+        DoctorService::check(config, &databases).await;
+    assert!(
+        !before
+            .checks
+            .iter()
+            .any(|check| matches!(check, DoctorCheck::BookmarkMismatch(_)))
+    );
+    {
+        let db = databases
+            .bookmark(&config.project, &BookmarkName::new("alt"))
+            .await?;
+        db.execute(
+            "DELETE FROM projected_events WHERE id=(SELECT id FROM projected_events LIMIT 1)",
+            [],
+        )?;
+    }
+    let DoctorResponse::CheckupStatus(CheckupStatusResponse::V1(after)) =
+        DoctorService::check(config, &databases).await;
+    assert!(
+        after.checks.iter().any(
+            |check| matches!(check,DoctorCheck::BookmarkMismatch(name) if name.as_str()=="alt")
+        )
+    );
+    Ok(())
+}

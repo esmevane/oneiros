@@ -268,7 +268,6 @@ async fn follow_creates_bookmark() -> Result<(), Box<dyn core::error::Error>> {
 /// observations and reflections. The share only offers observations.
 /// Bob follows, collects, and only sees observations.
 #[tokio::test]
-#[ignore = "needs: bookmark slice (scoped fork creating a filtered bookmark)"]
 async fn scoped_view_limits_visibility() -> Result<(), Box<dyn core::error::Error>> {
     let alice = TestApp::new()
         .await?
@@ -287,10 +286,14 @@ async fn scoped_view_limits_visibility() -> Result<(), Box<dyn core::error::Erro
         .command(r#"cognition add thinker.process reflection "This is private""#)
         .await?;
 
-    // Alice shares main scoped to observations only
-    let link = alice
-        .command("bookmark share main --textures observation")
+    alice
+        .commands(&[
+            r#"slice create observations "agent(thinker.process) & texture(observation)""#,
+            "bookmark create public --from-slice observations",
+            "bookmark switch main",
+        ])
         .await?;
+    let link = alice.command("bookmark share public").await?;
 
     let bob = TestApp::new()
         .await?
@@ -313,12 +316,8 @@ async fn scoped_view_limits_visibility() -> Result<(), Box<dyn core::error::Erro
     match bob
         .client()
         .cognition()
-        .list(
-            &ListCognitions::builder_v1()
-                .agent(AgentName::new("thinker.process"))
-                .build()
-                .into(),
-        )
+        // The slice contains the cognition without its agent definition.
+        .list(&ListCognitions::builder_v1().build().into())
         .await?
     {
         CognitionResponse::Cognitions(CognitionsResponse::V1(cogs)) => {

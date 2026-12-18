@@ -89,10 +89,25 @@ impl ServerState {
     /// Hydrate reducer pipelines and chronicles from event logs.
     /// Best-effort — skips databases that don't exist yet (pre-init).
     pub(crate) async fn hydrate(&self) {
-        let _ = self
-            .canons
-            .hydrate_project(&self.config, &self.databases, &self.config.project)
-            .await;
+        let mut projects = match self.databases.host().await {
+            Ok(db) => ProjectStore::new(&db).list().unwrap_or_default(),
+            Err(error) => {
+                tracing::error!(?error, "cannot enumerate projects");
+                return;
+            }
+        };
+        if !projects.contains(&self.config.project) {
+            projects.push(self.config.project.clone());
+        }
+        for project in projects {
+            if let Err(error) = self
+                .canons
+                .hydrate_project(&self.config, &self.databases, &project)
+                .await
+            {
+                tracing::error!(?project, ?error, "bookmark hydration failed");
+            }
+        }
     }
 
     /// The server configuration.

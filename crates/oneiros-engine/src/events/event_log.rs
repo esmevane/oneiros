@@ -58,6 +58,19 @@ impl<'a> EventLog<'a> {
         Ok(())
     }
 
+    pub(crate) fn admit(&self, bookmark: BookmarkId, id: EventId) -> Result<(), EventError> {
+        let table = if self.table == "events" {
+            "bookmark_admissions"
+        } else {
+            "events.bookmark_admissions"
+        };
+        self.conn.execute(
+            &format!("INSERT OR IGNORE INTO {table} (bookmark,event_id) VALUES (?1,?2)"),
+            rusqlite::params![bookmark.to_string(), id.to_string()],
+        )?;
+        Ok(())
+    }
+
     /// Append a single event. Returns the stored form with sequence.
     #[tracing::instrument(skip_all, fields(event_type = event.data.event_type()), err(Display))]
     pub(crate) fn append(&self, event: &NewEvent) -> Result<StoredEvent, EventError> {

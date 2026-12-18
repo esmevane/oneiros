@@ -81,11 +81,14 @@ impl<'a> FollowStore<'a> {
         Ok(())
     }
 
-    fn advance_checkpoint(&self, collected: &BookmarkCollectedV1) -> Result<(), EventError> {
+    fn advance_checkpoint(&self, collected: &BookmarkCollectedV2) -> Result<(), EventError> {
+        let Some(id) = collected.receipt.follow() else {
+            return Ok(());
+        };
         let checkpoint_json = serde_json::to_string(&collected.checkpoint)?;
         self.conn.execute(
             "update follows set checkpoint = ?1 where id = ?2",
-            params![checkpoint_json, collected.follow_id.to_string()],
+            params![checkpoint_json, id.to_string()],
         )?;
         Ok(())
     }

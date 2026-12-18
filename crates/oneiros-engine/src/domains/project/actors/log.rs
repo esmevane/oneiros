@@ -59,10 +59,15 @@ impl ProjectLogActor {
 
     async fn append(&self, append: AppendProjectLog) -> Result<(), EventError> {
         let AppendProjectLog { scope, event } = append;
+        Membership::prepare(scope.databases(), &scope.project().name).await?;
         let stored = {
-            let events_db = scope.project_log().await?;
-            EventLog::new(&events_db).init()?;
-            Box::new(EventLog::new(&events_db).append(&event)?)
+            let db = scope.project_log().await?;
+            let log = EventLog::new(&db);
+            Membership::transaction(&db, || {
+                let stored = log.append(&event)?;
+                log.admit(scope.bookmark().id, stored.id)?;
+                Ok(Box::new(stored))
+            })?
         };
 
         self.mailbox.tell(BookmarkMessage::from(

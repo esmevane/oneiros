@@ -235,9 +235,23 @@ impl ProjectService {
         let file = platform.open_file(&details.file)?;
         let reader = std::io::BufReader::new(file);
         let mut imported = 0usize;
-
-        // TODO: thread Databases from server when CLI dispatch is refactored.
+        // A fresh import needs a durable identity for the destination.
         let databases = Databases::new(config.clone());
+        let projects = {
+            let host = databases.host().await?;
+            ProjectStore::new(&host).list()?
+        };
+        if !projects.contains(&config.project) {
+            let client = Client::from_config(config)?;
+            let create = CreateProject::V1(
+                CreateProject::builder_v1()
+                    .name(config.project.clone())
+                    .build(),
+            );
+            create.execute_request(&client).await?;
+        }
+
+        Membership::prepare(&databases, &config.project).await?;
         let db = databases
             .bookmark(&config.project, &config.bookmark)
             .await?;
@@ -247,6 +261,10 @@ impl ProjectService {
         log.init()?;
         projections.migrate(&db)?;
 
+        let destination = {
+            let host = databases.host().await?;
+            BookmarkStore::new(&host).id(&config.project, &config.bookmark)?
+        };
         db.execute_batch("BEGIN")?;
 
         let result = (|| -> Result<(), ProjectError> {
@@ -267,6 +285,7 @@ impl ProjectService {
                     }
                 } else {
                     log.import(&event)?;
+                    log.admit(destination, event.id)?;
                     imported += 1;
                 }
             }
@@ -281,8 +300,8 @@ impl ProjectService {
             }
         }
 
-        let log = EventLog::attached(&db);
-        let replayed = projections.replay_project(&db, &log)?;
+        let ids = Membership::resolve(&databases, &config.project, &config.bookmark).await?;
+        let replayed = projections.replay_project(&db, &ids)?;
 
         Ok(ProjectResponse::Imported(
             ImportedResponse::builder_v1()
@@ -295,29 +314,16 @@ impl ProjectService {
 
     /// Replay all events through projections, rebuilding read models.
     pub(crate) async fn replay(config: &Config) -> Result<ProjectResponse, ProjectError> {
-        let platform = config.platform();
-        // In file mode, delete the bookmark DB to force a fresh replay.
-        // In memory mode, the pool will create a fresh :memory: on next
-        // checkout — but we can't force that here. The replay still works;
-        // it just replays into the existing in-memory db.
-        if config.database.mode == DatabaseMode::File {
-            let db_path = config.bookmark_db_path();
-            if db_path.exists() {
-                platform.remove_file(&db_path)?;
-            }
-            let _ = platform.remove_file(db_path.with_extension("db-wal"));
-            let _ = platform.remove_file(db_path.with_extension("db-shm"));
-        }
-
         // TODO: thread Databases from server when CLI dispatch is refactored.
         let databases = Databases::new(config.clone());
+        Membership::prepare(&databases, &config.project).await?;
         let db = databases
             .bookmark(&config.project, &config.bookmark)
             .await?;
         let projections = Projections::<ProjectCanon>::project();
         projections.migrate(&db)?;
-        let log = EventLog::attached(&db);
-        let replayed = projections.replay_project(&db, &log)?;
+        let ids = Membership::resolve(&databases, &config.project, &config.bookmark).await?;
+        let replayed = projections.replay_project(&db, &ids)?;
 
         Ok(ProjectResponse::Replayed(
             ReplayedResponse::builder_v1()
